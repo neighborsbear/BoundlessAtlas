@@ -1,0 +1,64 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+version = "1.21.1-${mod_version}"
+group = 'bear.boundlessatlas'
+base { archivesName = 'boundless-atlas-neoforge' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+sourceSets {
+    stubs
+    gametest {
+        compileClasspath += main.output + stubs.output
+        runtimeClasspath += main.output
+    }
+}
+neoForge {
+    version = neo_version
+    addModdingDependenciesTo(sourceSets.stubs)
+    addModdingDependenciesTo(sourceSets.gametest)
+    runs {
+        server { server(); programArgument '--nogui' }
+        client { client() }
+        // Plays through every screen by itself and leaves screenshots in run/tour/screenshots.
+        clientTour {
+            client()
+            sourceSet = sourceSets.gametest
+            gameDirectory = file('run/tour')
+            systemProperty 'boundless_atlas.tour', 'true'
+            // Lets Sinytra Connector load Fabric mods in development.
+            if (project.hasProperty('cleanMinecraft')) systemProperty 'connector.clean.path', project.property('cleanMinecraft')
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.gametest
+            gameDirectory = file('run/gametest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'boundless_atlas_test'
+        }
+    }
+    mods {
+        boundless_atlas { sourceSet sourceSets.main }
+        boundless_atlas_test { sourceSet sourceSets.gametest }
+    }
+}
+dependencies {
+    // Signature-only stand-ins; the real mods are supplied at runtime.
+    compileOnly sourceSets.stubs.output
+}
+processResources {
+    def props = [mod_version: project.version]
+    inputs.properties props
+    filesMatching('META-INF/neoforge.mods.toml') { expand props }
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21 }
+neoFormRuntime {
+    launcherManifestUrl = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json'
+}
+dependencies {
+    // Real mods for test runs: put their jars into run/mods, or pass -PtestMods=<folder>.
+    if (project.hasProperty('testMods')) {
+        def jars = fileTree(dir: project.property('testMods'), include: '*.jar')
+        runtimeOnly jars
+        gametestRuntimeOnly jars
+    }
+}

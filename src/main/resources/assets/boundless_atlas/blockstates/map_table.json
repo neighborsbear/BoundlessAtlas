@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "boundless_atlas:block/map_table"
+    }
+  }
+}

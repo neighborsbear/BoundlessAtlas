@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "boundless_atlas:block/map_table_top",
+    "side": "boundless_atlas:block/map_table_side",
+    "bottom": "minecraft:block/dark_oak_planks"
+  }
+}

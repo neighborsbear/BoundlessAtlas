@@ -1,0 +1,43 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "GPL-3.0-only"
+
+[[mixins]]
+config = "boundless_atlas.mixins.json"
+
+[[mods]]
+modId = "boundless_atlas"
+version = "${mod_version}"
+displayName = "Boundless Atlas"
+authors = "neighborsbear"
+description = '''
+Turns Map Atlases into personal maps without limits: explore on paper, cut pieces out, fit them together like a jigsaw and hang them on a wall.
+'''
+
+[[dependencies.boundless_atlas]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.0,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.boundless_atlas]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.boundless_atlas]]
+modId = "map_atlases"
+type = "required"
+versionRange = "[1.21-7.0.0,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.boundless_atlas]]
+modId = "antique_atlas"
+type = "optional"
+versionRange = "*"
+ordering = "AFTER"
+side = "CLIENT"
