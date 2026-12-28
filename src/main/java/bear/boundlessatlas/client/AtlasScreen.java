@@ -198,7 +198,7 @@ final class AtlasScreen extends Screen {
     private static void nextStyle() {
         Config.Style next = switch (Config.STYLE.get()) {
             case COLOR -> Config.Style.SEPIA;
-            case SEPIA -> MapPainter.canDrawByHand() ? Config.Style.DRAWN : Config.Style.COLOR;
+            case SEPIA -> Config.Style.DRAWN;
             case DRAWN -> Config.Style.COLOR;
         };
         Config.STYLE.set(next);

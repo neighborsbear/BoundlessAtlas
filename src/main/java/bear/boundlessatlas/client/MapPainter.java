@@ -28,7 +28,7 @@ public final class MapPainter {
     /** Further out than this, one drawing would stand for too much land. */
     private static final int FIRST_DRAWN_ZOOM = 6;
     private static final ResourceLocation PAPER = ResourceLocation.withDefaultNamespace("textures/map/map_background.png");
-    private static final boolean CAN_DRAW = ModList.get().isLoaded("antique_atlas");
+    private static final boolean BORROW_ART = ModList.get().isLoaded("antiqueatlas");
 
     private MapPainter() {
     }
@@ -41,10 +41,6 @@ public final class MapPainter {
         return Mth.clamp(zoom, 0, ZOOM_COUNT - 1);
     }
 
-    static boolean canDrawByHand() {
-        return CAN_DRAW;
-    }
-
     static double guiScale() {
         return Minecraft.getInstance().getWindow().getGuiScale();
     }
@@ -54,8 +50,11 @@ public final class MapPainter {
      * @param grain least size of a hand-drawn dot, in pixels of this zoom
      */
     static void paint(Quads quads, UUID survey, ResourceLocation dim, double left, double top, int zoom, double grain) {
-        if (CAN_DRAW && Config.STYLE.get() == Config.Style.DRAWN && zoom >= FIRST_DRAWN_ZOOM
-                && DrawnStyle.paint(quads, quads.width, quads.height, survey, dim, left, top, ZOOMS[zoom], grain)) return;
+        if (Config.STYLE.get() == Config.Style.DRAWN && zoom >= FIRST_DRAWN_ZOOM) {
+            if (BORROW_ART) DrawnStyle.paint(quads, survey, dim, left, top, ZOOMS[zoom], grain);
+            else InkStyle.paint(quads, survey, dim, left, top, ZOOMS[zoom], grain);
+            return;
+        }
         int level = Math.max(0, NATURAL - zoom);
         int size = Geo.TILE * (int) Math.max(1, ZOOMS[zoom]);
         int x1 = Mth.floor((left + quads.width) / size);

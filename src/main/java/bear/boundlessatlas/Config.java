@@ -44,7 +44,7 @@ public final class Config {
         MINIMAP_CORNER = b.defineEnum("minimap_corner", Corner.TOP_RIGHT);
         MINIMAP_ZOOM = b.comment("Step in the zoom list, from the whole world to the closest view").defineInRange("minimap_zoom", 9, 0, 13);
         MINIMAP_COORDINATES = b.define("minimap_coordinates", true);
-        STYLE = b.comment("DRAWN needs the Antique Atlas mod").defineEnum("style", Style.COLOR);
+        STYLE = b.comment("DRAWN uses the pictures of Antique Atlas if that mod is installed").defineEnum("style", Style.COLOR);
         CLIENT = b.build();
     }
 

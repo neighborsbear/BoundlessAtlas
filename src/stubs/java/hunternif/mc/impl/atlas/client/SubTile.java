@@ -1,7 +1,7 @@
-package folk.sisby.antique_atlas.gui.tiles;
-import folk.sisby.antique_atlas.TileTexture;
+package hunternif.mc.impl.atlas.client;
+import net.minecraft.resources.ResourceLocation;
 public class SubTile {
-    public TileTexture texture;
+    public ResourceLocation tile;
     public int x, y;
     public int getTextureU() { throw new AssertionError(); }
     public int getTextureV() { throw new AssertionError(); }

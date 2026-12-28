@@ -13,9 +13,10 @@
 - **자르기와 베끼기**: 원하는 구역을 청크 단위로 골라 지도 조각 아이템으로 만들어 남에게 줄 수 있습니다.
 - **퍼즐처럼 합치기**: 지도 맞춤대에서 조각을 끌어다 이어지는 자리에 맞춥니다.
 - **벽에 크게 걸기**: 지도 조각을 벽에 걸고 최대 16블록까지 키울 수 있습니다.
-- **손그림 지도**: [Antique Atlas 4](https://modrinth.com/mod/antique-atlas-4)가 설치되어 있으면 그 모드의 그림으로 볼 수 있습니다.
+- **손그림 지도**: 다른 모드 없이도 지도를 손그림으로 볼 수 있습니다. [Antique Atlas](https://www.curseforge.com/minecraft/mc-mods/antique-atlas)(NeoForge 1.21.1용)가 설치되어 있으면 그 모드의 그림으로 바뀝니다.
 
-![손그림](docs/drawn.png)
+![기본 손그림](docs/drawn.png)
+![Antique Atlas가 있을 때](docs/drawn_antique_atlas.png)
 ![지도 맞춤대](docs/puzzle.png)
 ![벽 지도](docs/wall.png)
 
@@ -41,15 +42,17 @@
 서버와 클라이언트 모두에 설치합니다.
 
 - 필수: NeoForge 21.1 이상, Map Atlases 7.0 이상, Moonlight Lib
-- 선택(클라이언트): Antique Atlas 4와 그 모드가 요구하는 모드
+- 선택: Antique Atlas 8.0.1과 UnionLib 12.0.18 이상 (모두 NeoForge용)
+
+Antique Atlas 8.0.1은 원래 UnionLib 12.1 이상에서 실행되지 않습니다. 이 모드가 함께 있으면 최신 UnionLib(13.3에서 확인)에서도 실행됩니다. 두 모드의 파일은 바꾸지 않으며, UnionLib을 예전 버전으로 되돌릴 필요가 없습니다.
 
 종이 소모량, 무료 구역 수, 그리는 범위, 벽 지도 크기 등은 `boundless_atlas-common.toml`에서, 미니맵은 `boundless_atlas-client.toml`에서 바꿉니다.
 
 ## 빌드
 
-Java 21에서 `gradle build`를 실행하면 `build/libs`에 jar가 생깁니다.
+Java 21에서 `gradle build`를 실행하면 `build/release`에 jar가 생깁니다. `build/libs`의 `inner` jar는 그 안에 들어가는 부품이므로 따로 설치하지 않습니다.
 
-자동 테스트는 Map Atlases 등의 jar를 한 폴더에 모은 뒤 `gradle runGameTestServer -PtestMods=<폴더>`로 실행합니다.
+자동 테스트는 Map Atlases 등의 jar를 한 폴더에 모은 뒤 `gradle runGameTestServer -PtestMods=<폴더>`로 실행합니다. 완성된 jar를 시험하려면 그 jar와 다른 모드의 jar를 `run/gametest/mods`에 넣고 `-Ppackaged`를 붙입니다.
 
 ## 라이선스
 

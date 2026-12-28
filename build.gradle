@@ -8,14 +8,17 @@ base { archivesName = 'boundless-atlas-neoforge' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 sourceSets {
     stubs
+    // Runs while the game looks for mods, before anything of the mod itself.
+    locator
     gametest {
         compileClasspath += main.output + stubs.output
-        runtimeClasspath += main.output
+        if (!project.hasProperty('packaged')) runtimeClasspath += main.output
     }
 }
 neoForge {
     version = neo_version
     addModdingDependenciesTo(sourceSets.stubs)
+    addModdingDependenciesTo(sourceSets.locator)
     addModdingDependenciesTo(sourceSets.gametest)
     runs {
         server { server(); programArgument '--nogui' }
@@ -26,8 +29,6 @@ neoForge {
             sourceSet = sourceSets.gametest
             gameDirectory = file('run/tour')
             systemProperty 'boundless_atlas.tour', 'true'
-            // Lets Sinytra Connector load Fabric mods in development.
-            if (project.hasProperty('cleanMinecraft')) systemProperty 'connector.clean.path', project.property('cleanMinecraft')
         }
         gameTestServer {
             type = 'gameTestServer'
@@ -37,7 +38,8 @@ neoForge {
         }
     }
     mods {
-        boundless_atlas { sourceSet sourceSets.main }
+        // -Ppackaged leaves the mod out, to try the finished jar from the mods folder of the run instead.
+        if (!project.hasProperty('packaged')) boundless_atlas { sourceSet sourceSets.main }
         boundless_atlas_test { sourceSet sourceSets.gametest }
     }
 }
@@ -50,6 +52,19 @@ processResources {
     inputs.properties props
     filesMatching('META-INF/neoforge.mods.toml') { expand props }
 }
+// What players get: the locator, with the mod packed inside.
+jar { archiveClassifier = 'inner' }
+tasks.register('releaseJar', Jar) {
+    from sourceSets.locator.output
+    from(jar) {
+        into 'META-INF/boundless_atlas'
+        rename { 'mod.jar' }
+    }
+    from 'LICENSE'
+    manifest.attributes 'Automatic-Module-Name': 'bear.boundlessatlas.locator', 'Implementation-Title': 'Boundless Atlas', 'Implementation-Version': project.version
+    destinationDirectory = layout.buildDirectory.dir('release')
+}
+assemble.dependsOn releaseJar
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21 }
 neoFormRuntime {
     launcherManifestUrl = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json'

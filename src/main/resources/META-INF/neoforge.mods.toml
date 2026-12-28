@@ -5,6 +5,9 @@ license = "GPL-3.0-only"
 [[mixins]]
 config = "boundless_atlas.mixins.json"
 
+[[mixins]]
+config = "boundless_atlas.antiqueatlas.mixins.json"
+
 [[mods]]
 modId = "boundless_atlas"
 version = "${mod_version}"
@@ -36,7 +39,7 @@ ordering = "AFTER"
 side = "BOTH"
 
 [[dependencies.boundless_atlas]]
-modId = "antique_atlas"
+modId = "antiqueatlas"
 type = "optional"
 versionRange = "*"
 ordering = "AFTER"

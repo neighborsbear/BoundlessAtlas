@@ -166,6 +166,9 @@ public final class ClientTour {
         step(40, () -> {
         });
         shoot("05_drawn");
+        scroll(2);
+        shoot("05_drawn_near");
+        scroll(-2);
         step(5, () -> Config.STYLE.set(Config.Style.COLOR));
         press("button.boundless_atlas.choose");
         step(5, () -> drag(screen().width * 0.35, screen().height * 0.3, screen().width * 0.6, screen().height * 0.6));

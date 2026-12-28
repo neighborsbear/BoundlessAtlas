@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "bear.boundlessatlas.mixin.antiqueatlas",
+  "plugin": "bear.boundlessatlas.mixin.antiqueatlas.OnlyWhenNeeded",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["AntiqueAtlasMixin"],
+  "client": ["AntiqueAtlasClientSegmentMixin"],
+  "injectors": {"defaultRequire": 1}
+}
