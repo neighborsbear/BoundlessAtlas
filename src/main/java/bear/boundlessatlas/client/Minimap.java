@@ -103,22 +103,23 @@ final class Minimap {
             at[1] += cy;
             return at;
         };
-        Radar.draw(graphics, player, partial, inside);
-        Radar.drawParty(graphics, player, dim, inside);
+        Radar.draw(graphics, player, partial, Config.MINIMAP_MOB_SIZE.get(), inside);
+        Radar.drawParty(graphics, player, dim, Config.MINIMAP_MOB_SIZE.get(), inside);
+        int icons = Config.MINIMAP_ICON_SIZE.get();
         for (Place place : Places.current) {
             if (!place.dim().equals(player.level().dimension().location())) continue;
             double bx = place.x() + 0.5 - px;
             double bz = place.z() + 0.5 - pz;
             double[] at = {(bx * cos - bz * sin) * scale, (bx * sin + bz * cos) * scale};
-            double over = outside(at, half - 7, round);
+            double over = outside(at, half - 1 - (int) Math.ceil(Icons.extent(place.style(), icons) / 2), round);
             // What shines in the world waits at the edge.
             if (over > 1 && !place.beacon()) continue;
             if (over > 1) {
                 at[0] /= over;
                 at[1] /= over;
             }
-            Icons.pin(graphics, cx + at[0], cy + at[1], place.style());
-            if (large && place.named() && over <= 1) AtlasScreen.name(graphics, place, cx + at[0], cy + at[1]);
+            Icons.pin(graphics, cx + at[0], cy + at[1], place.style(), icons);
+            if (large && place.named() && over <= 1) AtlasScreen.name(graphics, place, cx + at[0], cy + at[1], icons);
         }
         Icons.player(graphics, cx, cy, turning ? 180 : yaw);
         if (Config.MINIMAP_DIRECTIONS.get()) directions(graphics, cx, cy, half, round, angle);

@@ -33,27 +33,27 @@ final class Radar {
     private Radar() {
     }
 
-    static void draw(GuiGraphics graphics, LocalPlayer player, float partial, Projection projection) {
+    static void draw(GuiGraphics graphics, LocalPlayer player, float partial, int size, Projection projection) {
         for (Entity entity : player.clientLevel.entitiesForRendering()) {
             int color = color(entity, player);
             if (color == 0 || Math.abs(entity.getY() - player.getY()) > Config.MOB_REACH.get() && !(entity instanceof AbstractClientPlayer)) continue;
             double[] at = projection.at(Mth.lerp(partial, entity.xo, entity.getX()), Mth.lerp(partial, entity.zo, entity.getZ()));
             if (at == null) continue;
-            int below = entity instanceof AbstractClientPlayer other ? face(graphics, other.getSkin().texture(), at)
-                    : entity instanceof LivingEntity mob ? mob(graphics, mob, at, color) : dot(graphics, at, 1, color);
+            int below = entity instanceof AbstractClientPlayer other ? face(graphics, other.getSkin().texture(), at, size)
+                    : entity instanceof LivingEntity mob ? mob(graphics, mob, at, color, size) : dot(graphics, at, 1, color);
             int height = Mth.floor(entity.getY()) - player.getBlockY();
             if (Config.HEIGHTS.get() && Math.abs(height) > 2 && !(entity instanceof ItemEntity)) small(graphics, height + (height > 0 ? "↑" : "↓"), at[0], Math.round(at[1]) + below);
         }
     }
 
     /** Party members too far away to be seen. */
-    static void drawParty(GuiGraphics graphics, LocalPlayer player, ResourceLocation dim, Projection projection) {
+    static void drawParty(GuiGraphics graphics, LocalPlayer player, ResourceLocation dim, int size, Projection projection) {
         if (!Compat.CLAIMS || !Config.PARTY.get()) return;
         for (ClaimsLink.Member member : ClaimsLink.party()) {
             if (member.id().equals(player.getUUID()) || !member.dim().equals(Layers.base(dim)) || Config.PLAYERS.get() && player.level().getPlayerByUUID(member.id()) != null) continue;
             double[] at = projection.at(member.x(), member.z());
             ResourceLocation skin = at == null ? null : skin(member.id());
-            if (skin != null) face(graphics, skin, at);
+            if (skin != null) face(graphics, skin, at, size);
         }
     }
 
@@ -74,9 +74,9 @@ final class Radar {
     }
 
     /** Each of these returns how far below its middle the picture ends. */
-    private static int mob(GuiGraphics graphics, LivingEntity mob, double[] at, int color) {
+    private static int mob(GuiGraphics graphics, LivingEntity mob, double[] at, int color, int size) {
         double scale = MapPainter.guiScale();
-        MobHeads.Head head = Compat.MOB_FACES ? MobHeads.of(mob, (int) (Config.MOB_SIZE.get() * scale)) : null;
+        MobHeads.Head head = Compat.MOB_FACES ? MobHeads.of(mob, (int) (size * scale)) : null;
         if (head == null) return dot(graphics, at, 2, color);
         graphics.pose().pushPose();
         graphics.pose().translate((Math.round(at[0] * scale) - head.width() / 2) / scale, (Math.round(at[1] * scale) - head.height() / 2) / scale, 8);
@@ -86,13 +86,16 @@ final class Radar {
         return Mth.ceil(head.height() / 2 / scale) + 1;
     }
 
-    private static int face(GuiGraphics graphics, ResourceLocation skin, double[] at) {
+    static int face(GuiGraphics graphics, ResourceLocation skin, double[] at, int size) {
         graphics.pose().pushPose();
-        graphics.pose().translate(Math.round(at[0]), Math.round(at[1]), 9);
+        double gui = MapPainter.guiScale();
+        int zoom = Icons.zoom(size, 8);
+        graphics.pose().translate(Math.round(at[0] * gui) / gui, Math.round(at[1] * gui) / gui, 9);
+        graphics.pose().scale((float) (zoom / gui), (float) (zoom / gui), 1);
         graphics.fill(-5, -5, 5, 5, 0xFF000000);
         PlayerFaceRenderer.draw(graphics, skin, -4, -4, 8, true, false);
         graphics.pose().popPose();
-        return 6;
+        return Mth.ceil(5 * zoom / gui) + 1;
     }
 
     private static int dot(GuiGraphics graphics, double[] at, int size, int color) {

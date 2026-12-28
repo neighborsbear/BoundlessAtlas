@@ -1,6 +1,7 @@
 package bear.boundlessatlas.client;
 
 import bear.boundlessatlas.BoundlessAtlas;
+import bear.boundlessatlas.Config;
 import bear.boundlessatlas.survey.Pin;
 import com.mojang.math.Axis;
 import java.util.ArrayList;
@@ -39,11 +40,18 @@ final class Icons {
         return FIRST_ART + ART.size() - 1;
     }
 
-    /** The picture around the origin, for looks that fill a square of sixteen. */
-    private static void square(GuiGraphics graphics, int style) {
-        // Those of vanilla are half as large, which keeps their pixels whole too.
-        if (style >= FIRST_ART) graphics.blit(ART.get(style - FIRST_ART), -8, -8, 0, 0, 16, 16, 16, 16);
-        else graphics.blit(PINS, -8, -8, (style - Pin.FIRST_ICON) * 16, 0, 16, 16, 256, 16);
+    /** By how much a picture is enlarged to come nearest to that size, in screen pixels for each of its own. */
+    static int zoom(int size, int pixels) {
+        return Math.max(1, (int) Math.round(size * MapPainter.guiScale() / pixels));
+    }
+
+    private static int pixels(int style) {
+        return style >= Pin.FIRST_ICON && style < FIRST_ART ? 16 : 8;
+    }
+
+    /** What an icon really takes up, in GUI units. */
+    static double extent(int style, int size) {
+        return zoom(size, pixels(style)) * pixels(style) / MapPainter.guiScale();
     }
 
     static void player(GuiGraphics graphics, double x, double y, float yaw) {
@@ -51,53 +59,42 @@ final class Icons {
         graphics.pose().translate(x, y, 13);
         // Sixteen directions, like the arrow on a vanilla map.
         graphics.pose().mulPose(Axis.ZP.rotationDegrees(Math.round(yaw / 22.5f) * 22.5f + 180));
+        float scale = (float) (zoom(Config.ARROW_SIZE.get(), 8) / MapPainter.guiScale());
+        graphics.pose().scale(scale, scale, 1);
         graphics.blit(PLAYER, -4, -4, 0, 0, 8, 8, 8, 8);
         graphics.pose().popPose();
     }
 
-    /** Whether the point lies on the marker's picture. */
-    static boolean hits(double dx, double dy, int style) {
-        return style < Pin.CLUE ? Math.abs(dx) <= 5 && dy >= -8 && dy <= 3 : Math.abs(dx) <= 8 && Math.abs(dy) <= 8;
+    /** Whether the point lies on the marker's picture. Small ones can be hit a little beside. */
+    static boolean hits(double dx, double dy, int style, int size) {
+        double half = Math.max(4, extent(style, size) / 2);
+        return Math.abs(dx) <= half && (style < Pin.CLUE ? dy >= -half * 2 && dy <= half : Math.abs(dy) <= half);
     }
 
-    /** For a list of markers: in the middle, whatever its foot is. */
+    /** For a list of markers: at full size and in the middle, whatever its foot is. */
     static void choice(GuiGraphics graphics, int x, int y, int style) {
-        pin(graphics, x, style < Pin.CLUE ? y + 3 : y, style);
+        middle(graphics, x, y, 9, style, style < Pin.CLUE ? 8 : 16);
     }
 
-    /** Everything centred on the point, above whatever else is there. */
-    static void middle(GuiGraphics graphics, int x, int y, int style) {
-        choice(graphics, x, y, style);
+    static void middle(GuiGraphics graphics, double x, double y, int z, int style, int size) {
+        draw(graphics, x, style < Pin.CLUE ? y + extent(style, size) * 3 / 8 : y, z, style, size);
     }
 
-    /** For the narrow bar of a compass: icons at the size of the banners. */
-    static void small(GuiGraphics graphics, int x, int y, int style) {
-        if (style < Pin.FIRST_ICON) {
-            choice(graphics, x, y, style);
-            return;
-        }
+    /** With its foot, or else its middle, on the point. */
+    static void pin(GuiGraphics graphics, double x, double y, int style, int size) {
+        draw(graphics, x, y, 9, style, size);
+    }
+
+    private static void draw(GuiGraphics graphics, double x, double y, int z, int style, int size) {
+        double gui = MapPainter.guiScale();
+        float scale = (float) (zoom(size, pixels(style)) / gui);
         graphics.pose().pushPose();
-        graphics.pose().translate(x, y, 0);
-        double scale = MapPainter.guiScale();
-        // The nearest size that keeps the icon's pixels whole.
-        float size = (float) (Math.max(1, Math.ceil(scale * 0.75)) / scale);
-        graphics.pose().scale(size, size, 1);
-        square(graphics, style);
-        graphics.pose().popPose();
-    }
-
-    static void pin(GuiGraphics graphics, double x, double y, int style) {
-        if (style >= Pin.FIRST_ICON) {
-            graphics.pose().pushPose();
-            graphics.pose().translate(Math.round(x), Math.round(y), 9);
-            square(graphics, style);
-            graphics.pose().popPose();
-            return;
-        }
-        ResourceLocation texture = style == Pin.CLUE ? CLUE : decoration(DyeColor.byId(style).getName() + "_banner");
-        graphics.pose().pushPose();
-        graphics.pose().translate(Math.round(x), Math.round(y), 9);
-        graphics.blit(texture, -4, style == Pin.CLUE ? -4 : -7, 0, 0, 8, 8, 8, 8);
+        graphics.pose().translate(Math.round(x * gui) / gui, Math.round(y * gui) / gui, z);
+        graphics.pose().scale(scale, scale, 1);
+        if (style >= FIRST_ART) graphics.blit(ART.get(style - FIRST_ART), -4, -4, 0, 0, 8, 8, 8, 8);
+        else if (style >= Pin.FIRST_ICON) graphics.blit(PINS, -8, -8, (style - Pin.FIRST_ICON) * 16, 0, 16, 16, 256, 16);
+        else if (style == Pin.CLUE) graphics.blit(CLUE, -4, -4, 0, 0, 8, 8, 8, 8);
+        else graphics.blit(decoration(DyeColor.byId(style).getName() + "_banner"), -4, -7, 0, 0, 8, 8, 8, 8);
         graphics.pose().popPose();
     }
 }

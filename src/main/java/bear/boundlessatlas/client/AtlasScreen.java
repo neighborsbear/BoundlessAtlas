@@ -312,7 +312,7 @@ final class AtlasScreen extends Screen {
     private Place placeAt(double x, double y) {
         // The one drawn last lies on top.
         for (Place place : places().reversed()) {
-            if (place.dim().equals(Layers.base(dim)) && Icons.hits(x - screenX(place.x() + 0.5), y - screenY(place.z() + 0.5), place.style())) return place;
+            if (place.dim().equals(Layers.base(dim)) && Icons.hits(x - screenX(place.x() + 0.5), y - screenY(place.z() + 0.5), place.style(), Config.MAP_ICON_SIZE.get())) return place;
         }
         return null;
     }
@@ -408,16 +408,16 @@ final class AtlasScreen extends Screen {
             return sx < mapX() - 8 || sy < mapY() - 8 || sx > mapX() + mapWidth() + 8 || sy > mapY() + mapHeight() + 8 ? null : new double[]{sx, sy};
         };
         // Farther out they would all lie on top of each other.
-        if (own && here && zoom >= MOBS_ZOOM) Radar.draw(graphics, player, partial, projection);
-        if (own && player != null) Radar.drawParty(graphics, player, dim, projection);
+        if (own && here && zoom >= MOBS_ZOOM) Radar.draw(graphics, player, partial, Config.MAP_MOB_SIZE.get(), projection);
+        if (own && player != null) Radar.drawParty(graphics, player, dim, Config.MAP_MOB_SIZE.get(), projection);
         Place over = overMap(mouseX, mouseY) ? placeAt(mouseX, mouseY) : null;
         for (Place place : places()) {
             if (!place.dim().equals(Layers.base(dim))) continue;
             double x = screenX(place.x() + 0.5);
             double y = screenY(place.z() + 0.5);
             if (x < mapX() - 100 || y < mapY() - 20 || x > mapX() + mapWidth() + 100 || y > mapY() + mapHeight() + 20) continue;
-            Icons.pin(graphics, x, y, place.style());
-            if (place.named() && (place.equals(over) || zoom >= NAMES_ZOOM && place.death() == null)) name(graphics, place, x, y);
+            Icons.pin(graphics, x, y, place.style(), Config.MAP_ICON_SIZE.get());
+            if (place.named() && (place.equals(over) || zoom >= NAMES_ZOOM && place.death() == null)) name(graphics, place, x, y, Config.MAP_ICON_SIZE.get());
         }
         if (here) Icons.player(graphics, screenX(player.getX()), screenY(player.getZ()), player.getYRot());
         graphics.disableScissor();
@@ -428,10 +428,10 @@ final class AtlasScreen extends Screen {
         graphics.pose().popPose();
     }
 
-    static void name(GuiGraphics graphics, Place place, double x, double y) {
+    static void name(GuiGraphics graphics, Place place, double x, double y, int size) {
         var font = Minecraft.getInstance().font;
         graphics.pose().pushPose();
-        graphics.pose().translate(Math.round(x), Math.round(y) + (place.style() < Pin.CLUE ? 4 : 10), 9);
+        graphics.pose().translate(Math.round(x), Math.round(y) + (int) Math.ceil(Icons.extent(place.style(), size) / 2) + 2, 9);
         int half = font.width(place.name()) / 2;
         graphics.fill(-half - 2, -1, half + 3, 9, 0xA0000000);
         graphics.drawString(font, place.name(), -half, 0, 0xFFFFFFFF);

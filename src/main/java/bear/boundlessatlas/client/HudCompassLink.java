@@ -1,5 +1,6 @@
 package bear.boundlessatlas.client;
 
+import bear.boundlessatlas.Config;
 import bear.boundlessatlas.survey.Layers;
 import dev.gigaherz.hudcompass.HudCompass;
 import dev.gigaherz.hudcompass.icons.IIconData;
@@ -29,7 +30,7 @@ final class HudCompassLink {
         IconRendererRegistry.registerRenderer(ICONS, (icon, player, textures, graphics, x, y, alpha) -> {
             if (alpha < 40) return;
             graphics.setColor(1, 1, 1, alpha / 255f);
-            bear.boundlessatlas.client.Icons.small(graphics, x, y, icon.style);
+            bear.boundlessatlas.client.Icons.middle(graphics, x, y, 0, icon.style, Config.COMPASS_ICON_SIZE.get());
             graphics.setColor(1, 1, 1, 1);
         });
     }

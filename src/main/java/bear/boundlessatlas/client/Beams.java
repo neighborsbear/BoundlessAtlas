@@ -92,13 +92,15 @@ final class Beams {
             int x = Math.round((label.x + 1) / 2 * graphics.guiWidth());
             int y = Mth.clamp(Math.round((1 - label.y) / 2 * graphics.guiHeight()), 24, graphics.guiHeight() - 60);
             if (x < -8 || x > graphics.guiWidth() + 8) continue;
-            Icons.middle(graphics, x, y, label.place.style());
+            int size = Config.WORLD_ICON_SIZE.get();
+            Icons.middle(graphics, x, y, 9, label.place.style(), size);
             if (i != looked) continue;
             Component away = Component.translatable("screen.boundless_atlas.distance", label.distance);
             Component text = label.place.named() ? Component.empty().append(label.place.name()).append("  ").append(away) : away;
             int half = minecraft.font.width(text) / 2;
-            graphics.fill(x - half - 2, y + 10, x + half + 3, y + 21, 0x80000000);
-            graphics.drawString(minecraft.font, text, x - half, y + 12, 0xFFFFFFFF);
+            int under = y + (int) Math.ceil(Icons.extent(label.place.style(), size) / 2) + 2;
+            graphics.fill(x - half - 2, under, x + half + 3, under + 11, 0x80000000);
+            graphics.drawString(minecraft.font, text, x - half, under + 2, 0xFFFFFFFF);
         }
     }
 }

@@ -162,6 +162,13 @@ final class WorldTour {
         shoot("30_shown");
         press("button.boundless_atlas.layers");
         shoot("31_layers");
+        press("tab.boundless_atlas.minimap");
+        shoot("31_layers_minimap");
+        press("tab.boundless_atlas.sizes");
+        shoot("31_layers_sizes");
+        press("button.boundless_atlas.all_settings");
+        shoot("31_settings");
+        step(5, () -> screen().onClose());
         press("button.boundless_atlas.export");
         step(5, () -> mc.setScreen(null));
         // Maps like those of a cartographer or a shipwreck.

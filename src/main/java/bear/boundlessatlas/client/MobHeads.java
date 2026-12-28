@@ -20,15 +20,19 @@ import org.jetbrains.annotations.Nullable;
 final class MobHeads {
     private static final int KEPT = 256;
     private static final int BORDER = 0xFF000000;
-    private static final Map<MobIcons.Icon, Head> HEADS = new LinkedHashMap<>(64, 0.75f, true);
+    private static final Map<Key, Head> HEADS = new LinkedHashMap<>(64, 0.75f, true);
     @Nullable
     private static final Field PIXELS = field("pixels");
     @Nullable
     private static final Field DENSITY = field("density");
     private static int nextId;
 
+    /** The minimap and a map may want the same face at different sizes in one frame. */
+    private record Key(MobIcons.Icon icon, int room) {
+    }
+
     /** Width and height in screen pixels. */
-    record Head(ResourceLocation texture, int width, int height, int room) {
+    record Head(ResourceLocation texture, int width, int height) {
     }
 
     private MobHeads() {
@@ -52,15 +56,15 @@ final class MobHeads {
         if (PIXELS == null || DENSITY == null) return null;
         MobIcons.Icon icon = MobIcons.get(mob);
         if (icon == null) return null;
-        Head head = HEADS.get(icon);
-        if (head != null && head.room == room) return head;
-        if (head != null) release(head);
+        Key key = new Key(icon, room);
+        Head head = HEADS.get(key);
+        if (head != null) return head;
         try {
             head = make((NativeImage) PIXELS.get(icon), DENSITY.getInt(icon), room);
         } catch (IllegalAccessException e) {
             throw new IllegalStateException(e);
         }
-        HEADS.put(icon, head);
+        HEADS.put(key, head);
         if (HEADS.size() > KEPT) {
             Iterator<Head> it = HEADS.values().iterator();
             release(it.next());
@@ -95,7 +99,7 @@ final class MobHeads {
         }
         ResourceLocation location = BoundlessAtlas.id("head/" + nextId++);
         Minecraft.getInstance().getTextureManager().register(location, new DynamicTexture(image));
-        return new Head(location, w + 2, h + 2, room);
+        return new Head(location, w + 2, h + 2);
     }
 
     private static void release(Head head) {

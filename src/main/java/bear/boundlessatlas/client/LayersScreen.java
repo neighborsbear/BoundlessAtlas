@@ -1,13 +1,19 @@
 package bear.boundlessatlas.client;
 
+import bear.boundlessatlas.BoundlessAtlas;
 import bear.boundlessatlas.Config;
+import bear.boundlessatlas.survey.Pin;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.IntStream;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
 
@@ -19,10 +25,26 @@ final class LayersScreen extends Screen {
     private static final List<Integer> DISTANCES = List.of(0, 64, 128, 256, 512, 1000, 2000, 10000);
     private static final List<Integer> SIZES = List.of(64, 80, 100, 120, 150, 200);
 
+    private static final int LARGEST = 32;
+
+    private enum Tab {
+        SHOWN, MINIMAP, SIZES
+    }
+
+    /** Draws an example beside a size setting. */
+    private interface Example {
+        void draw(GuiGraphics graphics, int x, int y);
+    }
+
+    private record Sample(int y, Example example) {
+    }
+
+    private static Tab tab = Tab.SHOWN;
+
     @Nullable
     private final Screen parent;
+    private final List<Sample> samples = new ArrayList<>();
     private int cell;
-    private int minimapTop;
     /** From one row to the next: closer together where the window is low. */
     private int pitch;
 
@@ -36,14 +58,41 @@ final class LayersScreen extends Screen {
     }
 
     private int top() {
-        return Math.max(4, (height - 252) / 2);
+        return Math.max(4, (height - 9 * pitch - 34) / 2);
     }
 
     @Override
     protected void init() {
+        samples.clear();
         cell = 0;
-        pitch = Math.clamp((height - 52) / 10, 14, 20);
-        int y = top() + 18;
+        pitch = Math.clamp((height - 42) / 9, 14, 20);
+        for (Tab one : Tab.values()) {
+            Button button = addRenderableWidget(Button.builder(Component.translatable("tab.boundless_atlas." + one.name().toLowerCase(Locale.ROOT)), b -> {
+                tab = one;
+                rebuildWidgets();
+            }).bounds(nextX(), nextY(top() + 18), CELL - 2, pitch - 2).build());
+            button.active = tab != one;
+        }
+        cell = 0;
+        int y = top() + 24 + pitch;
+        switch (tab) {
+            case SHOWN -> shown(y);
+            case MINIMAP -> minimap(y);
+            case SIZES -> sizes(y);
+        }
+        int bottom = top() + 27 + pitch * 8;
+        if (parent instanceof AtlasScreen map) {
+            addRenderableWidget(Button.builder(Component.translatable("button.boundless_atlas.export"), b -> {
+                if (map.entry() != null) MapExport.start(map.survey(), map.entry());
+                b.active = false;
+            }).bounds(left() + 8, bottom, CELL - 2, pitch - 2).build());
+        }
+        addRenderableWidget(Button.builder(Component.translatable("button.boundless_atlas.all_settings"), b -> ModList.get().getModContainerById(BoundlessAtlas.ID)
+                .ifPresent(mod -> minecraft.setScreen(new ConfigurationScreen(mod, this)))).bounds(left() + 8 + CELL, bottom, CELL - 2, pitch - 2).build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(left() + 8 + CELL * 2, bottom, CELL - 2, pitch - 2).build());
+    }
+
+    private void shown(int y) {
         toggle(y, "show_hostiles", Config.HOSTILES);
         toggle(y, "show_animals", Config.ANIMALS);
         toggle(y, "show_players", Config.PLAYERS);
@@ -62,10 +111,9 @@ final class LayersScreen extends Screen {
         toggle(y, "light_overlay", Config.LIGHT);
         toggle(y, "cave_view", Config.CAVE_VIEW);
         number(y, "beam_distance", Config.BEAM_DISTANCE, DISTANCES);
+    }
 
-        minimapTop = y + Math.ceilDiv(cell, COLUMNS) * pitch + 4;
-        cell = 0;
-        y = minimapTop + 12;
+    private void minimap(int y) {
         toggle(y, "minimap", Config.MINIMAP);
         choice(y, "minimap_shape", Config.MINIMAP_SHAPE, Config.Shape.values());
         toggle(y, "minimap_rotate", Config.MINIMAP_ROTATE);
@@ -75,15 +123,37 @@ final class LayersScreen extends Screen {
         toggle(y, "minimap_coordinates", Config.MINIMAP_COORDINATES);
         toggle(y, "minimap_biome", Config.MINIMAP_BIOME);
         toggle(y, "minimap_time", Config.MINIMAP_TIME);
+    }
 
-        int bottom = y + Math.ceilDiv(cell, COLUMNS) * pitch + 3;
-        if (parent instanceof AtlasScreen map) {
-            addRenderableWidget(Button.builder(Component.translatable("button.boundless_atlas.export"), b -> {
-                if (map.entry() != null) MapExport.start(map.survey(), map.entry());
-                b.active = false;
-            }).bounds(left() + 8, bottom, CELL * 2 - 2, pitch - 2).build());
-        }
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(left() + 8 + CELL * 2, bottom, CELL - 2, pitch - 2).build());
+    private void sizes(int y) {
+        iconSize(y, "map_icon_size", Config.MAP_ICON_SIZE);
+        iconSize(y, "minimap_icon_size", Config.MINIMAP_ICON_SIZE);
+        iconSize(y, "world_icon_size", Config.WORLD_ICON_SIZE);
+        if (Compat.HUD_COMPASS) iconSize(y, "compass_icon_size", Config.COMPASS_ICON_SIZE);
+        faceSize(y, "map_mob_size", Config.MAP_MOB_SIZE);
+        faceSize(y, "minimap_mob_size", Config.MINIMAP_MOB_SIZE);
+        size(y, "arrow_size", Config.ARROW_SIZE, 8, (graphics, sx, sy) -> Icons.player(graphics, sx, sy, 180));
+    }
+
+    private void iconSize(int y, String key, ModConfigSpec.IntValue value) {
+        size(y, key, value, 16, (graphics, sx, sy) -> Icons.middle(graphics, sx, sy, 9, Pin.FIRST_ICON, value.get()));
+    }
+
+    private void faceSize(int y, String key, ModConfigSpec.IntValue value) {
+        size(y, key, value, 8, (graphics, sx, sy) -> Radar.face(graphics, minecraft.player.getSkin().texture(), new double[]{sx, sy}, value.get()));
+    }
+
+    /** Offers just the sizes at which a picture of so many pixels stays sharp in this window. */
+    private void size(int y, String key, ModConfigSpec.IntValue value, int pixels, Example example) {
+        double gui = MapPainter.guiScale();
+        List<Integer> zooms = IntStream.rangeClosed(1, Math.max(Icons.zoom(value.get(), pixels), (int) (LARGEST * gui / pixels))).boxed().toList();
+        int at = y + samples.size() * pitch;
+        addRenderableWidget(CycleButton.<Integer>builder(n -> Component.translatable("screen.boundless_atlas.times", n)).withValues(zooms).withInitialValue(Icons.zoom(value.get(), pixels))
+                .create(left() + 8, at, CELL * 2 - 2, pitch - 2, name(key), (b, n) -> {
+                    value.set((int) Math.ceil(n * pixels / gui));
+                    value.save();
+                }));
+        samples.add(new Sample(at + pitch / 2 - 1, example));
     }
 
     private int nextX() {
@@ -141,6 +211,14 @@ final class LayersScreen extends Screen {
         MapPainter.frame(graphics, left(), top(), WIDTH, bottom - top());
         graphics.fill(left(), top(), left() + WIDTH, bottom, 0xFFD9C39A);
         graphics.drawString(font, title, left() + 8, top() + 6, 0xFF4A2818, false);
-        graphics.drawString(font, Component.translatable("screen.boundless_atlas.minimap"), left() + 8, minimapTop, 0xFF4A2818, false);
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
+        super.render(graphics, mouseX, mouseY, partial);
+        for (int i = 0; i < samples.size(); i++) {
+            // Side by side in turns, so that large ones have room.
+            samples.get(i).example.draw(graphics, left() + 8 + CELL * 2 + 24 + i % 2 * 48, samples.get(i).y);
+        }
     }
 }
