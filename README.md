@@ -76,4 +76,4 @@ Java 21에서 `gradle build`를 실행하면 `build/release`에 jar가 생깁니
 
 ## 라이선스
 
-GPL-3.0-only. Map Atlases(GPL-3)와 연결되기 때문입니다. Antique Atlas의 그림은 이 모드에 들어 있지 않으며, 설치된 모드에서 읽습니다.
+GPL-3.0-only. Map Atlases(GPL-3)와 연결되기 때문입니다. Antique Atlas의 그림은 이 모드에 들어 있지 않으며, 설치된 모드에서 읽습니다. 로고는 Map Atlases의 아이콘(GPL-3)을 바탕으로 만들었습니다.

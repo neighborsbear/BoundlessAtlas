@@ -1,6 +1,7 @@
 modLoader = "javafml"
 loaderVersion = "[4,)"
 license = "GPL-3.0-only"
+issueTrackerURL = "https://github.com/neighborsbear/BoundlessAtlas/issues"
 
 [[mixins]]
 config = "boundless_atlas.mixins.json"
@@ -12,6 +13,10 @@ config = "boundless_atlas.antiqueatlas.mixins.json"
 modId = "boundless_atlas"
 version = "${mod_version}"
 displayName = "Boundless Atlas"
+logoFile = "logo.png"
+logoBlur = false
+displayURL = "https://github.com/neighborsbear/BoundlessAtlas"
+credits = "Map Atlases by Pepperoni__Jabroni__ and MehVahdJukaar. The logo is based on the Map Atlases icon (GPL-3)."
 authors = "neighborsbear"
 description = '''
 Turns Map Atlases into personal maps without limits: explore on paper, cut pieces out, fit them together like a jigsaw and hang them on a wall.
