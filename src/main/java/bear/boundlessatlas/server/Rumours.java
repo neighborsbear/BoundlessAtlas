@@ -1,6 +1,7 @@
 package bear.boundlessatlas.server;
 
 import bear.boundlessatlas.BoundlessAtlas;
+import bear.boundlessatlas.survey.Layers;
 import bear.boundlessatlas.survey.Pin;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -64,7 +65,7 @@ final class Rumours {
         ResourceLocation dimId = null;
         int pick = random.nextInt(Math.max(1, survey.chunks()));
         for (Map.Entry<ResourceLocation, Survey.Dim> entry : survey.dims.entrySet()) {
-            if (entry.getValue().chunks == 0) continue;
+            if (entry.getValue().chunks == 0 || Layers.isCave(entry.getKey())) continue;
             dimId = entry.getKey();
             pick -= entry.getValue().chunks;
             if (pick < 0) break;
@@ -85,7 +86,7 @@ final class Rumours {
         for (Pin pin : survey.pins) {
             if (pin.style() == Pin.CLUE && pin.dim().equals(dimId) && Math.hypot(pin.x() - place.getX(), pin.z() - place.getZ()) < BLUR * 2) return false;
         }
-        survey.pins.add(new Pin(dimId, place.getX() + random.nextInt(BLUR * 2) - BLUR, place.getZ() + random.nextInt(BLUR * 2) - BLUR, Pin.CLUE));
+        survey.pins.add(new Pin(dimId, place.getX() + random.nextInt(BLUR * 2) - BLUR, place.getZ() + random.nextInt(BLUR * 2) - BLUR, Pin.CLUE, "", false));
         survey.changed();
         return true;
     }

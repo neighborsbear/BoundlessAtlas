@@ -4,6 +4,7 @@ import bear.boundlessatlas.BoundlessAtlas;
 import bear.boundlessatlas.Config;
 import bear.boundlessatlas.net.Net;
 import bear.boundlessatlas.survey.ChunkShot;
+import bear.boundlessatlas.survey.Layers;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -33,15 +34,20 @@ import pepjebs.mapatlases.utils.MapType;
 public final class Cartographer {
     private static final int LOOKS_PER_TICK = 48;
     private static final int NO_PAPER_NOTICE_TICKS = 600;
-    private static final Map<UUID, Tracker> TRACKERS = new HashMap<>();
+    private static final Map<UUID, Trackers> TRACKERS = new HashMap<>();
     private static ChunkPos[] spiral = {};
     private static int spiralRadius = -1;
+    private static final ChunkPos[] CAVE_SPIRAL = makeSpiral(3);
+    private static final int CAVE_REFRESH_SECONDS = 8;
 
     private static final class Tracker {
         int cursor;
         long center = Long.MIN_VALUE;
         long noPaperUntil;
         long nextNotice;
+    }
+
+    private record Trackers(Tracker land, Tracker caves) {
     }
 
     private Cartographer() {
@@ -75,7 +81,11 @@ public final class Cartographer {
         ServerLevel level = player.serverLevel();
         if (level.dimensionTypeRegistration().is(MapAtlasesMod.NON_TRACKED_DIMENSIONS)) return;
         Survey survey = survey(player, atlas);
-        if (survey != null) explore(player, level, atlas, survey, TRACKERS.computeIfAbsent(player.getUUID(), u -> new Tracker()));
+        if (survey == null) return;
+        if (player.tickCount % 40 == 0) VanillaMaps.copyStored(player, atlas, survey);
+        Trackers trackers = TRACKERS.computeIfAbsent(player.getUUID(), u -> new Trackers(new Tracker(), new Tracker()));
+        explore(player, level, atlas, survey, trackers.land, false);
+        if (Config.CAVES.get() && Layers.underground(player)) explore(player, level, atlas, survey, trackers.caves, true);
     }
 
     /** The atlas's own map, started here if it has none yet. */
@@ -122,15 +132,17 @@ public final class Cartographer {
         result.set(BoundlessAtlas.MERGE.get(), list);
     }
 
-    private static void explore(ServerPlayer player, ServerLevel level, ItemStack atlas, Survey survey, Tracker tracker) {
-        ChunkPos[] offsets = spiral(Config.RADIUS.get());
+    private static void explore(ServerPlayer player, ServerLevel level, ItemStack atlas, Survey survey, Tracker tracker, boolean caves) {
+        ChunkPos[] offsets = caves ? CAVE_SPIRAL : spiral(Config.RADIUS.get());
         ChunkPos center = player.chunkPosition();
         if (tracker.center != center.toLong()) {
             tracker.center = center.toLong();
             tracker.cursor = 0;
         }
         SurveyStore store = SurveyStore.get(player.server);
-        ResourceLocation dim = level.dimension().location();
+        ResourceLocation dim = caves ? Layers.cave(level.dimension().location()) : level.dimension().location();
+        // Climbing or digging changes what is seen of a cave without a step to the side.
+        int refresh = caves ? Math.min(CAVE_REFRESH_SECONDS, Config.REFRESH_SECONDS.get()) : Config.REFRESH_SECONDS.get();
         int now = (int) Math.max(1, level.getServer().overworld().getGameTime() / 20);
         int budget = Config.CHUNKS_PER_TICK.get();
         List<Net.ChunkEntry> drawn = new ArrayList<>();
@@ -143,13 +155,13 @@ public final class Cartographer {
             int cx = center.x + offset.x;
             int cz = center.z + offset.z;
             int stamp = store.stamp(survey, dim, cx, cz);
-            if (stamp != 0 && now - stamp < Config.REFRESH_SECONDS.get() && now >= stamp) continue;
+            if (stamp != 0 && now - stamp < refresh && now >= stamp) continue;
             LevelChunk chunk = ChunkArtist.loaded(level, cx, cz);
             if (chunk == null) continue;
             if (stamp == 0 && !openPage(player, atlas, survey, dim, cx, cz, tracker, level.getGameTime())) continue;
             budget--;
-            ChunkShot shot = ChunkArtist.draw(level, chunk, player.getBlockY(), now);
             ChunkShot before = stamp == 0 ? null : store.shot(survey, dim, cx, cz);
+            ChunkShot shot = caves ? ChunkArtist.drawCave(level, chunk, player.getBlockY(), now, before) : ChunkArtist.draw(level, chunk, player.getBlockY(), now);
             if (before != null && Arrays.equals(before.colors(), shot.colors()) && before.kind().equals(shot.kind()) && before.elevation() == shot.elevation()) {
                 store.touch(survey, dim, cx, cz, now);
                 continue;
@@ -164,6 +176,9 @@ public final class Cartographer {
     private static boolean openPage(ServerPlayer player, ItemStack atlas, Survey survey, ResourceLocation dim, int cx, int cz, Tracker tracker, long time) {
         Survey.Dim d = survey.dims.get(dim);
         if (d != null && d.pages.containsKey(Survey.page(cx, cz))) return true;
+        // The paper for the land above already covers what lies beneath.
+        Survey.Dim land = Layers.isCave(dim) ? survey.dims.get(Layers.base(dim)) : null;
+        if (land != null && land.pages.containsKey(Survey.page(cx, cz))) return true;
         if (survey.pagesOpened >= Config.FREE_PAGES.get()) {
             if (time < tracker.noPaperUntil) return false;
             if (!payPaper(player, atlas, Config.PAPER_PER_PAGE.get())) {
@@ -195,14 +210,18 @@ public final class Cartographer {
 
     private static ChunkPos[] spiral(int radius) {
         if (radius != spiralRadius) {
-            List<ChunkPos> list = new ArrayList<>();
-            for (int x = -radius; x <= radius; x++) {
-                for (int z = -radius; z <= radius; z++) if (x * x + z * z <= radius * radius + 1) list.add(new ChunkPos(x, z));
-            }
-            list.sort(Comparator.comparingInt(p -> p.x * p.x + p.z * p.z));
-            spiral = list.toArray(ChunkPos[]::new);
+            spiral = makeSpiral(radius);
             spiralRadius = radius;
         }
         return spiral;
+    }
+
+    private static ChunkPos[] makeSpiral(int radius) {
+        List<ChunkPos> list = new ArrayList<>();
+        for (int x = -radius; x <= radius; x++) {
+            for (int z = -radius; z <= radius; z++) if (x * x + z * z <= radius * radius + 1) list.add(new ChunkPos(x, z));
+        }
+        list.sort(Comparator.comparingInt(p -> p.x * p.x + p.z * p.z));
+        return list.toArray(ChunkPos[]::new);
     }
 }

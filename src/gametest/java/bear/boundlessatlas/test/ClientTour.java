@@ -44,7 +44,7 @@ import pepjebs.mapatlases.MapAtlasesMod;
 
 @EventBusSubscriber(modid = "boundless_atlas_test", value = Dist.CLIENT)
 public final class ClientTour {
-    private static final boolean ON = Boolean.getBoolean("boundless_atlas.tour");
+    private static final boolean ON = System.getProperty("boundless_atlas.tour") != null;
     private static final ResourceLocation DIM = ResourceLocation.withDefaultNamespace("overworld");
     private record Step(int pause, Runnable run) {
     }
@@ -71,7 +71,8 @@ public final class ClientTour {
         }
         if (mc.player == null || mc.level == null) return;
         if (STEPS.isEmpty()) {
-            plan(mc);
+            if ("world".equals(System.getProperty("boundless_atlas.tour"))) WorldTour.plan(mc);
+            else plan(mc);
             wait = 60;
         }
         if (wait-- > 0) return;
@@ -94,11 +95,11 @@ public final class ClientTour {
                 r -> r.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions(), mc.screen);
     }
 
-    private static void step(int wait, Runnable run) {
+    static void step(int wait, Runnable run) {
         STEPS.add(new Step(wait, run));
     }
 
-    private static void server(int wait, Consumer<ServerPlayer> run) {
+    static void server(int wait, Consumer<ServerPlayer> run) {
         step(wait, () -> {
             Minecraft mc = Minecraft.getInstance();
             var server = mc.getSingleplayerServer();
@@ -106,7 +107,7 @@ public final class ClientTour {
         });
     }
 
-    private static void shoot(String name) {
+    static void shoot(String name) {
         step(5, () -> {
             Minecraft mc = Minecraft.getInstance();
             Screenshot.grab(mc.gameDirectory, name + ".png", mc.getMainRenderTarget(), c -> {
@@ -114,11 +115,11 @@ public final class ClientTour {
         });
     }
 
-    private static Screen screen() {
+    static Screen screen() {
         return Minecraft.getInstance().screen;
     }
 
-    private static void press(String key) {
+    static void press(String key) {
         step(5, () -> screen().children().stream().filter(c -> c instanceof Button b && b.visible && b.active && b.getMessage().equals(Component.translatable(key)))
                 .map(Button.class::cast).findFirst().orElseThrow(() -> new IllegalStateException("no button " + key)).onPress());
     }
@@ -134,7 +135,7 @@ public final class ClientTour {
         screen().mouseDragged(x1, y1, 0, x1 - x0, y1 - y0);
     }
 
-    private static void command(ServerPlayer player, String command) {
+    static void command(ServerPlayer player, String command) {
         player.server.getCommands().performPrefixedCommand(player.createCommandSourceStack().withPermission(4).withSuppressedOutput(), command);
     }
 
@@ -170,6 +171,25 @@ public final class ClientTour {
         shoot("05_drawn_near");
         scroll(-2);
         step(5, () -> Config.STYLE.set(Config.Style.COLOR));
+        press("button.boundless_atlas.mark");
+        step(5, () -> screen().mouseClicked(screen().width * 0.4, screen().height * 0.4, 0));
+        step(5, () -> screen().mouseClicked(screen().width / 2d - 98 + 8 + 2 * 18 + 9, screen().height / 2d - 76 + 20 + 9, 0));
+        step(5, () -> "Harbour 항구".chars().forEach(c -> screen().charTyped((char) c, 0)));
+        shoot("05_mark");
+        press("button.boundless_atlas.save_pin");
+        step(5, () -> screen().mouseClicked(screen().width * 0.6, screen().height * 0.55, 1));
+        step(5, () -> screen().mouseClicked(screen().width / 2d - 98 + 8 + 3 * 18 + 9, screen().height / 2d - 76 + 20 + 9, 0));
+        step(20, () -> screen().keyPressed(257, 0, 0));
+        shoot("05_marked");
+        step(5, () -> {
+            screen().mouseClicked(screen().width * 0.6, screen().height * 0.55, 0);
+            screen().mouseReleased(screen().width * 0.6, screen().height * 0.55, 0);
+        });
+        shoot("05_mark_change");
+        press("button.boundless_atlas.remove_pin");
+        step(20, () -> {
+        });
+        shoot("05_mark_removed");
         press("button.boundless_atlas.choose");
         step(5, () -> drag(screen().width * 0.35, screen().height * 0.3, screen().width * 0.6, screen().height * 0.6));
         shoot("06_choose");

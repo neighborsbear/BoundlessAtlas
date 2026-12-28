@@ -26,6 +26,8 @@ public final class Survey {
     public final Map<ResourceLocation, Dim> dims = new LinkedHashMap<>();
     public final List<Pin> pins = new ArrayList<>();
     /** Pages opened over the whole life of the map; the first few are free. */
+    /** Vanilla maps inside the atlas that were copied already. */
+    final Set<Integer> copiedMaps = new LinkedHashSet<>();
     public int pagesOpened;
     public int credit;
     boolean dirty = true;
@@ -110,6 +112,7 @@ public final class Survey {
         ListTag pinsTag = new ListTag();
         pins.forEach(p -> pinsTag.add(p.save()));
         tag.put("pins", pinsTag);
+        tag.putIntArray("copied_maps", List.copyOf(copiedMaps));
         tag.putInt("opened", pagesOpened);
         tag.putInt("credit", credit);
         return tag;
@@ -142,6 +145,7 @@ public final class Survey {
         }
         ListTag pinsTag = tag.getList("pins", Tag.TAG_COMPOUND);
         for (int i = 0; i < pinsTag.size(); i++) survey.pins.add(Pin.load(pinsTag.getCompound(i)));
+        for (int map : tag.getIntArray("copied_maps")) survey.copiedMaps.add(map);
         survey.pagesOpened = tag.getInt("opened");
         survey.credit = tag.getInt("credit");
         survey.dirty = false;

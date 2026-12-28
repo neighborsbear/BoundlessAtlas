@@ -21,6 +21,8 @@ import org.jetbrains.annotations.Nullable;
 /** Draws a loaded chunk the way a vanilla map does, and picks what a hand-drawn map would put there. */
 final class ChunkArtist {
     private static final int RAVINE_DEPTH = 7;
+    private static final int CAVE_UP = 5;
+    private static final int CAVE_DOWN = 40;
 
     private ChunkArtist() {
     }
@@ -89,6 +91,35 @@ final class ChunkArtist {
             elevation = (byte) (height < 10 ? 0 : height < 20 ? 1 : height < 35 ? 2 : height < 50 ? 3 : 4);
         }
         return new ChunkShot(colors, stamp, kind, elevation);
+    }
+
+    /** The floor of whatever is hollow around the height of the eye. Solid rock stays blank, or as it was seen before. */
+    static ChunkShot drawCave(ServerLevel level, LevelChunk chunk, int eyeY, int stamp, @Nullable ChunkShot before) {
+        byte[] colors = before == null ? new byte[256] : before.colors().clone();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int water = 0;
+        int lava = 0;
+        int floor = 0;
+        int bottom = level.getMinBuildHeight();
+        for (int i = 0; i < 256; i++) {
+            int x = chunk.getPos().getBlockX(i & 15);
+            int z = chunk.getPos().getBlockZ(i >> 4);
+            int y = Math.min(eyeY + CAVE_UP, chunk.getHeight(Heightmap.Types.WORLD_SURFACE, i & 15, i >> 4));
+            int lowest = Math.max(bottom, eyeY - CAVE_DOWN);
+            while (y >= lowest && chunk.getBlockState(pos.set(x, y, z)).getMapColor(level, pos) != MapColor.NONE) y--;
+            while (y >= lowest && chunk.getBlockState(pos.set(x, y, z)).getMapColor(level, pos) == MapColor.NONE) y--;
+            if (y < lowest) continue;
+            BlockState state = chunk.getBlockState(pos);
+            MapColor.Brightness brightness = y > eyeY ? MapColor.Brightness.HIGH : y > eyeY - 7 ? MapColor.Brightness.NORMAL
+                    : y > eyeY - 14 ? MapColor.Brightness.LOW : MapColor.Brightness.LOWEST;
+            colors[i] = state.getMapColor(level, pos).getPackedId(brightness);
+            if (state.is(Blocks.LAVA)) lava++;
+            else if (!state.getFluidState().isEmpty()) water++;
+            else floor++;
+        }
+        int open = water + lava + floor;
+        String kind = open < 24 ? before == null ? Kinds.EMPTY : before.kind() : lava * 3 > open ? Kinds.LAVA : water * 2 > open ? Kinds.WATER : Kinds.RAVINE;
+        return new ChunkShot(colors, stamp, kind, ChunkShot.NO_ELEVATION);
     }
 
     private static void vote(Object2IntOpenHashMap<String> votes, ServerLevel level, BlockPos pos, BlockState state, int y, int depth, int sea, boolean roofed) {

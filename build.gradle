@@ -28,7 +28,8 @@ neoForge {
             client()
             sourceSet = sourceSets.gametest
             gameDirectory = file('run/tour')
-            systemProperty 'boundless_atlas.tour', 'true'
+            // -Ptour=world walks through what shows places and creatures instead.
+            systemProperty 'boundless_atlas.tour', project.findProperty('tour') ?: 'map'
         }
         gameTestServer {
             type = 'gameTestServer'

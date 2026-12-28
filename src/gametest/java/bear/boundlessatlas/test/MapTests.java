@@ -11,6 +11,7 @@ import bear.boundlessatlas.server.Transfer;
 import bear.boundlessatlas.survey.ChunkRect;
 import bear.boundlessatlas.survey.ChunkShot;
 import bear.boundlessatlas.survey.Geo;
+import bear.boundlessatlas.survey.Layers;
 import bear.boundlessatlas.survey.Pin;
 import bear.boundlessatlas.survey.SheetInfo;
 import bear.boundlessatlas.survey.Tile;
@@ -22,8 +23,13 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -32,12 +38,18 @@ import net.minecraft.world.inventory.CartographyTableMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.MapItem;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.saveddata.maps.MapDecorationTypes;
+import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import pepjebs.mapatlases.MapAtlasesMod;
@@ -72,6 +84,10 @@ public final class MapTests {
         ItemStack stack = new ItemStack(MapAtlasesMod.MAP_ATLAS.get());
         if (survey != null) stack.set(BoundlessAtlas.SURVEY.get(), survey.id);
         return stack;
+    }
+
+    private static UUID id(ItemStack atlas) {
+        return atlas.get(BoundlessAtlas.SURVEY.get());
     }
 
     private static ItemStack sheet(Survey survey, ChunkRect rect) {
@@ -192,7 +208,7 @@ public final class MapTests {
         SurveyStore store = store(helper);
         ServerPlayer player = player(helper);
         Survey survey = drawn(store, new ChunkRect(1000, 1000, 1039, 1007), 44, 5);
-        survey.pins.add(new Pin(DIM, 1000 * 16 + 4, 1000 * 16 + 4, 3));
+        survey.pins.add(new Pin(DIM, 1000 * 16 + 4, 1000 * 16 + 4, 3, "", true));
         ItemStack atlas = atlas(survey);
         player.getInventory().setItem(0, atlas);
         MapActions.cut(new Net.CutArea(DIM, new ChunkRect(1016, 990, 1039, 1020), true), player);
@@ -340,6 +356,119 @@ public final class MapTests {
     }
 
     /** Map Atlases would crash or open its own screen here if our hook were missing. */
+    @GameTest(template = "floor", timeoutTicks = 400)
+    public static void cavesHaveAMapOfTheirOwn(GameTestHelper helper) {
+        SurveyStore store = store(helper);
+        ServerPlayer player = player(helper);
+        ItemStack atlas = atlas(null);
+        player.getInventory().setItem(0, atlas);
+        player.getInventory().setItem(1, new ItemStack(Items.PAPER, 8));
+        BlockPos room = helper.absolutePos(new BlockPos(4, 3, 4));
+        for (BlockPos pos : BlockPos.betweenClosed(room.offset(-3, -2, -3), room.offset(3, 8, 3))) {
+            boolean wall = pos.getY() == room.getY() - 2 || pos.getY() > room.getY() + 2 || Math.abs(pos.getX() - room.getX()) == 3 || Math.abs(pos.getZ() - room.getZ()) == 3;
+            helper.getLevel().setBlockAndUpdate(pos, (wall ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+        }
+        helper.runAfterDelay(40, () -> {
+            player.moveTo(Vec3.atBottomCenterOf(room.below()));
+            for (int i = 0; i < 100; i++) {
+                player.tickCount++;
+                NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+            }
+            Survey survey = store.find(id(atlas));
+            ChunkShot shot = store.shot(survey, Layers.cave(DIM), room.getX() >> 4, room.getZ() >> 4);
+            helper.assertTrue(shot != null, "no cave map");
+            helper.assertTrue(shot.colors()[(room.getZ() & 15) << 4 | room.getX() & 15] != 0, "the floor of the cave is missing");
+            Pin pin = new Pin(DIM, room.getX(), room.getZ(), 17, "", true);
+            MapActions.editPin(new Net.EditPin(pin, false), player);
+            helper.assertTrue(survey.pins.contains(pin), "cannot mark a place in a cave");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "floor")
+    public static void deathsAreKeptAndCanBeForgotten(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        for (int i = 0; i < 2; i++) {
+            NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(player, player.damageSources().lava()));
+        }
+        var deaths = player.getData(BoundlessAtlas.DEATHS);
+        helper.assertTrue(deaths.size() == 2 && deaths.getLast().pos().equals(player.blockPosition()), "deaths " + deaths);
+        bear.boundlessatlas.server.Deaths.forget(new Net.ForgetDeath(deaths.getLast().time()), player);
+        helper.assertTrue(player.getData(BoundlessAtlas.DEATHS).size() < 2, "still there");
+        helper.succeed();
+    }
+
+    @GameTest(template = "floor")
+    public static void markersOfOlderWorldsShine(GameTestHelper helper) {
+        Pin pin = new Pin(DIM, 3, -4, 18, "x", true);
+        var tag = pin.save();
+        helper.assertTrue(Pin.load(tag).equals(pin) && !tag.contains("quiet"), "a marker changed");
+        Pin quiet = new Pin(DIM, 3, -4, 18, "x", false);
+        helper.assertTrue(Pin.load(quiet.save()).equals(quiet), "a quiet marker changed");
+        helper.succeed();
+    }
+
+    @GameTest(template = "floor", timeoutTicks = 400)
+    public static void vanillaMapsAreCopiedWithTheirPlaces(GameTestHelper helper) {
+        SurveyStore store = store(helper);
+        ServerPlayer player = player(helper);
+        Survey survey = store.create();
+        survey.contributors.add(player.getUUID());
+        ItemStack atlas = atlas(survey);
+        player.getInventory().setItem(1, atlas);
+        player.setShiftKeyDown(true);
+        // As far out as it goes: a map of 2048 blocks, with a corner already explored.
+        ItemStack map = MapItem.create(helper.getLevel(), 100_000, 100_000, (byte) 4, true, true);
+        MapItemSavedData data = MapItem.getSavedData(map, helper.getLevel());
+        Arrays.fill(data.colors, (byte) 41);
+        data.setColor(0, 0, (byte) 0);
+        int left = data.centerX - 1024;
+        int top = data.centerZ - 1024;
+        store.put(survey, DIM, left + 160 >> 4, top >> 4, shot(77, 50));
+        MapItemSavedData.addTargetDecoration(map, new BlockPos(100_123, 64, 99_877), "+", MapDecorationTypes.SWAMP_HUT);
+        var type = BuiltInRegistries.DATA_COMPONENT_TYPE.entrySet().stream().filter(e -> e.getKey().location().getNamespace().equals("moonlight") && e.getKey().location().getPath().contains("decoration")).findFirst();
+        if (type.isPresent()) addShipwreck(helper, map, type.get().getValue());
+        data.tickCarriedBy(player, map);
+        player.setItemInHand(InteractionHand.MAIN_HAND, map);
+        long start = System.nanoTime();
+        CommonHooks.onItemRightClick(player, InteractionHand.MAIN_HAND);
+        BoundlessAtlas.LOGGER.info("TEST copying a map took {} ms, moonlight {}, pins {}", (System.nanoTime() - start) / 1_000_000, type.map(e -> e.getKey().location()), survey.pins);
+        helper.assertTrue(player.getMainHandItem().isEmpty(), "the map is still there");
+        helper.assertTrue(survey.pins.stream().filter(p -> p.art().equals("minecraft:swamp_hut")).toList().equals(List.of(Pin.art(DIM, 100_123, 99_877, ResourceLocation.withDefaultNamespace("swamp_hut"), "", true))),
+                "the hut: " + survey.pins);
+        helper.assertTrue(type.isEmpty() || survey.pins.stream().anyMatch(p -> p.art().equals("supplementaries:shipwreck") && p.x() == 100_300), "the wreck: " + survey.pins);
+        helper.assertTrue(store.shot(survey, DIM, left + 160 >> 4, top >> 4).colors()[0] == 77, "drew over what was explored");
+        helper.assertTrue(store.shot(survey, DIM, 100_000 >> 4, 100_000 >> 4).colors()[5] == 41 && store.stamp(survey, DIM, left >> 4, top >> 4) == 0, "wrong land");
+        for (Pin pin : survey.pins) helper.assertTrue(Pin.load(pin.save()).equals(pin) && pin.valid(), "a marker changed");
+        helper.succeed();
+    }
+
+    private static <T> void addShipwreck(GameTestHelper helper, ItemStack map, DataComponentType<T> type) {
+        CompoundTag marker = new CompoundTag();
+        marker.putString("type", "supplementaries:shipwreck");
+        marker.putIntArray("pos", new int[]{100_300, 40, 100_300});
+        CompoundTag all = new CompoundTag();
+        all.put("wreck", marker);
+        map.set(type, type.codecOrThrow().parse(helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE), all).getOrThrow());
+    }
+
+    @GameTest(template = "floor", timeoutTicks = 400)
+    public static void mapsStoredInTheAtlasAreCopiedOnce(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        Survey survey = store(helper).create();
+        ItemStack atlas = atlas(survey);
+        ItemStack map = MapItem.create(helper.getLevel(), 200_000, 200_000, (byte) 0, true, false);
+        Arrays.fill(MapItem.getSavedData(map, helper.getLevel()).colors, (byte) 41);
+        MapAtlasItem.getMaps(atlas, helper.getLevel()).addAndAssign(atlas, helper.getLevel(), MapType.VANILLA, map.get(DataComponents.MAP_ID));
+        player.getInventory().setItem(0, atlas);
+        for (int i = 0; i < 100; i++) {
+            player.tickCount++;
+            NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+        }
+        helper.assertTrue(store(helper).stamp(survey, DIM, 200_000 >> 4, 200_000 >> 4) == 1, "not copied");
+        helper.succeed();
+    }
+
     @GameTest(template = "floor")
     public static void openingGivesTheAtlasAMap(GameTestHelper helper) {
         ServerPlayer player = player(helper);

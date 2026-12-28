@@ -2,6 +2,7 @@ package bear.boundlessatlas;
 
 import bear.boundlessatlas.net.Net;
 import bear.boundlessatlas.server.ServerEvents;
+import bear.boundlessatlas.survey.Death;
 import bear.boundlessatlas.survey.SheetInfo;
 import bear.boundlessatlas.world.MapSheetItem;
 import bear.boundlessatlas.world.MapTableBlock;
@@ -26,11 +27,13 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.slf4j.Logger;
 
 @Mod(BoundlessAtlas.ID)
@@ -42,6 +45,11 @@ public final class BoundlessAtlas {
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, ID);
+
+    private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, ID);
+
+    public static final Supplier<AttachmentType<List<Death>>> DEATHS = ATTACHMENTS.register("deaths",
+            () -> AttachmentType.builder(() -> List.<Death>of()).serialize(Death.CODEC.listOf()).copyOnDeath().build());
 
     /** On an atlas: the personal map it holds. */
     public static final Supplier<DataComponentType<UUID>> SURVEY = COMPONENTS.registerComponentType("survey",
@@ -66,6 +74,7 @@ public final class BoundlessAtlas {
         BLOCKS.register(bus);
         ITEMS.register(bus);
         ENTITIES.register(bus);
+        ATTACHMENTS.register(bus);
         container.registerConfig(ModConfig.Type.COMMON, Config.COMMON);
         container.registerConfig(ModConfig.Type.CLIENT, Config.CLIENT);
         bus.addListener(Net::register);

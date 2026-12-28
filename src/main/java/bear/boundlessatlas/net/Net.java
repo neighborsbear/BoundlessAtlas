@@ -1,16 +1,20 @@
 package bear.boundlessatlas.net;
 
 import bear.boundlessatlas.BoundlessAtlas;
+import bear.boundlessatlas.server.Deaths;
 import bear.boundlessatlas.server.MapActions;
 import bear.boundlessatlas.server.SurveySync;
 import bear.boundlessatlas.survey.ChunkRect;
 import bear.boundlessatlas.survey.ChunkShot;
+import bear.boundlessatlas.survey.Death;
 import bear.boundlessatlas.survey.Pin;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -152,7 +156,81 @@ public final class Net {
         }
     }
 
+    /** Where the player died, oldest first. */
+    public record DeathList(List<Death> deaths) implements CustomPacketPayload {
+        static final Type<DeathList> TYPE = named("deaths");
+
+        static DeathList read(RegistryFriendlyByteBuf buf) {
+            return new DeathList(readList(buf, Death::read));
+        }
+
+        void write(RegistryFriendlyByteBuf buf) {
+            writeList(buf, deaths, Death::write);
+        }
+
+        @Override
+        public Type<DeathList> type() {
+            return TYPE;
+        }
+    }
+
     // To the server
+
+    public record ForgetDeath(long time) implements CustomPacketPayload {
+        static final Type<ForgetDeath> TYPE = named("forget_death");
+
+        static ForgetDeath read(RegistryFriendlyByteBuf buf) {
+            return new ForgetDeath(buf.readLong());
+        }
+
+        void write(RegistryFriendlyByteBuf buf) {
+            buf.writeLong(time);
+        }
+
+        @Override
+        public Type<ForgetDeath> type() {
+            return TYPE;
+        }
+    }
+
+    /** Asks to be moved to a place on the map. Needs the permission the vanilla teleport command needs. */
+    public record Travel(ResourceLocation dim, int x, Optional<Integer> y, int z) implements CustomPacketPayload {
+        static final Type<Travel> TYPE = named("travel");
+
+        static Travel read(RegistryFriendlyByteBuf buf) {
+            return new Travel(buf.readResourceLocation(), buf.readInt(), buf.readOptional(FriendlyByteBuf::readInt), buf.readInt());
+        }
+
+        void write(RegistryFriendlyByteBuf buf) {
+            buf.writeResourceLocation(dim);
+            buf.writeInt(x);
+            buf.writeOptional(y, FriendlyByteBuf::writeInt);
+            buf.writeInt(z);
+        }
+
+        @Override
+        public Type<Travel> type() {
+            return TYPE;
+        }
+    }
+
+    /** Offers a marked place to everyone in the chat. */
+    public record SharePin(Pin pin) implements CustomPacketPayload {
+        static final Type<SharePin> TYPE = named("share");
+
+        static SharePin read(RegistryFriendlyByteBuf buf) {
+            return new SharePin(Pin.read(buf));
+        }
+
+        void write(RegistryFriendlyByteBuf buf) {
+            pin.write(buf);
+        }
+
+        @Override
+        public Type<SharePin> type() {
+            return TYPE;
+        }
+    }
 
     public record RequestTiles(UUID survey, List<TileRef> tiles) implements CustomPacketPayload {
         static final Type<RequestTiles> TYPE = named("request_tiles");
@@ -243,12 +321,16 @@ public final class Net {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar r = event.registrar("1");
+        PayloadRegistrar r = event.registrar("2");
         toClient(r, SurveyMeta.TYPE, SurveyMeta::write, SurveyMeta::read);
         toClient(r, OpenMap.TYPE, OpenMap::write, OpenMap::read);
         toClient(r, TileData.TYPE, TileData::write, TileData::read);
         toClient(r, ChunksDrawn.TYPE, ChunksDrawn::write, ChunksDrawn::read);
         toClient(r, Redrawn.TYPE, Redrawn::write, Redrawn::read);
+        toClient(r, DeathList.TYPE, DeathList::write, DeathList::read);
+        toServer(r, ForgetDeath.TYPE, ForgetDeath::write, ForgetDeath::read, Deaths::forget);
+        toServer(r, Travel.TYPE, Travel::write, Travel::read, MapActions::travel);
+        toServer(r, SharePin.TYPE, SharePin::write, SharePin::read, MapActions::share);
         toServer(r, RequestTiles.TYPE, RequestTiles::write, RequestTiles::read, SurveySync::request);
         toServer(r, CutArea.TYPE, CutArea::write, CutArea::read, MapActions::cut);
         toServer(r, EditPin.TYPE, EditPin::write, EditPin::read, MapActions::editPin);

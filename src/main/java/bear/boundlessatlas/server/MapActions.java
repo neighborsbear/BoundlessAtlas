@@ -5,6 +5,7 @@ import bear.boundlessatlas.Config;
 import bear.boundlessatlas.net.Net;
 import bear.boundlessatlas.survey.ChunkRect;
 import bear.boundlessatlas.survey.Geo;
+import bear.boundlessatlas.survey.Layers;
 import bear.boundlessatlas.survey.Pin;
 import bear.boundlessatlas.survey.SheetInfo;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -15,15 +16,24 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.levelgen.Heightmap;
 import org.jetbrains.annotations.Nullable;
 import pepjebs.mapatlases.utils.AtlasLookup;
 
@@ -31,7 +41,7 @@ import pepjebs.mapatlases.utils.AtlasLookup;
 public final class MapActions {
     /** Longest side of one cut, in chunks. Larger areas are cut in several pieces. */
     public static final int MAX_CUT = 256;
-    private static final int MAX_PINS = 512;
+    static final int MAX_PINS = 512;
 
     private MapActions() {
     }
@@ -57,7 +67,7 @@ public final class MapActions {
     }
 
     @Nullable
-    private static Survey carried(ServerPlayer player) {
+    static Survey carried(ServerPlayer player) {
         ItemStack atlas = AtlasLookup.getAtlasFromPlayerByConfig(player);
         return atlas.isEmpty() || player.isSpectator() ? null : Cartographer.survey(player, atlas);
     }
@@ -111,16 +121,50 @@ public final class MapActions {
     }
 
     public static void editPin(Net.EditPin request, ServerPlayer player) {
+        edit(player, request.pin(), request.remove());
+    }
+
+    /** False if there is no atlas at hand. */
+    static boolean edit(ServerPlayer player, Pin pin, boolean remove) {
         Survey survey = carried(player);
-        if (survey == null) return;
-        Pin pin = request.pin();
-        if (request.remove()) {
+        if (survey == null) return false;
+        if (remove) {
             if (survey.pins.remove(pin)) survey.changed();
-        } else if (pin.style() >= 0 && pin.style() < Pin.CLUE && survey.pins.size() < MAX_PINS && !survey.pins.contains(pin)
-                && survey.dims.containsKey(pin.dim())) {
+        } else if (pin.valid() && survey.pins.size() < MAX_PINS && !survey.pins.contains(pin)
+                && survey.dims.keySet().stream().anyMatch(d -> Layers.base(d).equals(pin.dim()))) {
             survey.pins.add(pin);
             survey.changed();
         }
+        return true;
+    }
+
+    public static void share(Net.SharePin request, ServerPlayer player) {
+        Pin pin = request.pin();
+        Survey survey = carried(player);
+        if (survey == null || !pin.valid() || !survey.pins.contains(pin)) return;
+        Component name = pin.name().isEmpty() ? Component.translatable("screen.boundless_atlas.pin") : Component.literal(pin.name());
+        Component link = ComponentUtils.wrapInSquareBrackets(Component.empty().append(name).append(" X " + pin.x() + " Z " + pin.z()))
+                .withStyle(s -> s.withColor(ChatFormatting.GREEN)
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, MarkCommand.line(pin)))
+                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("message.boundless_atlas.take_pin"))));
+        player.server.getPlayerList().broadcastSystemMessage(Component.translatable("message.boundless_atlas.shared", player.getDisplayName(), link), false);
+    }
+
+    public static void travel(Net.Travel request, ServerPlayer player) {
+        if (!player.hasPermissions(2)) return;
+        ServerLevel level = player.server.getLevel(ResourceKey.create(Registries.DIMENSION, Layers.base(request.dim())));
+        BlockPos at = new BlockPos(request.x(), 0, request.z());
+        if (level == null || !level.getWorldBorder().isWithinBounds(at)) return;
+        level.getChunk(at);
+        int y = request.y().orElseGet(() -> {
+            if (!level.dimensionType().hasCeiling()) return level.getHeight(Heightmap.Types.MOTION_BLOCKING, at.getX(), at.getZ());
+            for (int floor = level.getMinBuildHeight() + level.getLogicalHeight() - 8; floor > level.getMinBuildHeight(); floor--) {
+                BlockPos feet = at.atY(floor);
+                if (level.isEmptyBlock(feet) && level.isEmptyBlock(feet.above()) && level.getBlockState(feet.below()).isFaceSturdy(level, feet.below(), Direction.UP)) return floor;
+            }
+            return level.getSeaLevel();
+        });
+        player.teleportTo(level, at.getX() + 0.5, y, at.getZ() + 0.5, player.getYRot(), player.getXRot());
     }
 
     /** Draws the sheet in either hand into the atlas in use. The sheet is used up. */

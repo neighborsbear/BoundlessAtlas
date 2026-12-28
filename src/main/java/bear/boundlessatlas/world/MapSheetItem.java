@@ -2,6 +2,7 @@ package bear.boundlessatlas.world;
 
 import bear.boundlessatlas.BoundlessAtlas;
 import bear.boundlessatlas.server.MapActions;
+import bear.boundlessatlas.survey.Layers;
 import bear.boundlessatlas.survey.SheetInfo;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -73,6 +74,7 @@ public class MapSheetItem extends Item {
     }
 
     public static Component dimensionName(net.minecraft.resources.ResourceLocation dim) {
+        if (Layers.isCave(dim)) return Component.translatable("dimension.boundless_atlas.cave", dimensionName(Layers.base(dim)));
         return Component.translatableWithFallback(dim.toLanguageKey("dimension"), dim.getPath().replace('_', ' '));
     }
 }

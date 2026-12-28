@@ -78,6 +78,18 @@ public final class TileCache {
         return entry.location;
     }
 
+    /** Whether the answer for this tile has arrived. Asks for it if not. */
+    static boolean ready(UUID survey, ResourceLocation dim, int level, int x, int z) {
+        Entry entry = entry(survey, new Net.TileRef(dim, level, x, z));
+        return !entry.stale && entry.asked == 0;
+    }
+
+    @Nullable
+    static NativeImage pixels(UUID survey, ResourceLocation dim, int level, int x, int z) {
+        Entry entry = ENTRIES.get(new Key(survey, new Net.TileRef(dim, level, x, z)));
+        return entry == null || entry.texture == null ? null : entry.texture.getPixels();
+    }
+
     public static TileWire.@Nullable Kinds kinds(UUID survey, ResourceLocation dim, int x, int z) {
         return entry(survey, new Net.TileRef(dim, Net.KINDS_LEVEL, x, z)).kinds;
     }

@@ -30,6 +30,9 @@ public final class MapPainter {
     private static final ResourceLocation PAPER = ResourceLocation.withDefaultNamespace("textures/map/map_background.png");
     private static final boolean BORROW_ART = ModList.get().isLoaded("antiqueatlas");
 
+    /** While set, what is drawn keeps to the depth that was laid down as a stencil. */
+    static boolean masked;
+
     private MapPainter() {
     }
 
@@ -97,6 +100,7 @@ public final class MapPainter {
         // The edge of the vanilla map background is a border; its middle repeats well enough.
         int tile = 48;
         graphics.enableScissor(x, y, x + width, y + height);
+        if (masked) RenderSystem.enableDepthTest();
         for (int py = 0; py < height; py += tile) {
             for (int px = 0; px < width; px += tile) graphics.blit(PAPER, x + px, y + py, tile, tile, 8, 8, tile, tile, 64, 64);
         }
@@ -123,6 +127,7 @@ public final class MapPainter {
             RenderSystem.setShaderTexture(0, texture);
             RenderSystem.setShader(GameRenderer::getPositionTexShader);
             RenderSystem.setShaderColor(1, 1, 1, 1);
+            if (masked) RenderSystem.enableDepthTest();
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
             buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);

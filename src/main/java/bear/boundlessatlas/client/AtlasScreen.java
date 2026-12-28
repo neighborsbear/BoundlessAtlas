@@ -4,12 +4,15 @@ import bear.boundlessatlas.Config;
 import bear.boundlessatlas.net.Net;
 import bear.boundlessatlas.server.MapActions;
 import bear.boundlessatlas.survey.ChunkRect;
+import bear.boundlessatlas.survey.Geo;
+import bear.boundlessatlas.survey.Layers;
 import bear.boundlessatlas.survey.Pin;
 import bear.boundlessatlas.world.MapSheetItem;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -17,7 +20,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
@@ -27,8 +29,10 @@ import org.lwjgl.glfw.GLFW;
 final class AtlasScreen extends Screen {
     private static final int EDGE = 12;
     private static final int BAR = 24;
+    /** From here on names are always shown; further out only under the pointer. */
+    private static final int NAMES_ZOOM = MapPainter.NATURAL - 1;
+    private static final int MOBS_ZOOM = MapPainter.NATURAL - 1;
     private static int lastZoom = MapPainter.NATURAL + 1;
-    private static int pinStyle = DyeColor.RED.getId();
 
     private final UUID survey;
     private final Net.View view;
@@ -44,9 +48,19 @@ final class AtlasScreen extends Screen {
     private int[] area;
     private boolean draggingArea;
     private boolean panning;
+    /** The next click marks a place. */
+    private boolean marking;
+    /** A marker the button went down on, as long as the map was not dragged. */
+    @Nullable
+    private Place pressed;
 
     private Button dimensionButton;
     private Button chooseButton;
+    private Button markButton;
+    private Button listButton;
+    private Button layersButton;
+    private Button claimButton;
+    private Button unclaimButton;
     private Button cutButton;
     private Button copyButton;
     private Button cancelButton;
@@ -78,9 +92,17 @@ final class AtlasScreen extends Screen {
         int right = width - EDGE;
         if (view == Net.View.ATLAS) {
             chooseButton = addRenderableWidget(Button.builder(Component.translatable("button.boundless_atlas.choose"), b -> choose(true)).bounds(right - 90, y, 90, 18).build());
+            markButton = addRenderableWidget(Button.builder(Component.translatable("button.boundless_atlas.mark"), b -> marking = !marking)
+                    .bounds(right - 54, y - 68, 50, 18).build());
+            if (Compat.CLAIMS) {
+                claimButton = addRenderableWidget(Button.builder(Component.translatable("button.boundless_atlas.claim"), b -> claim(true)).bounds(right - 84, y - 48, 80, 18).build());
+                unclaimButton = addRenderableWidget(Button.builder(Component.translatable("button.boundless_atlas.unclaim"), b -> claim(false)).bounds(right - 84, y - 28, 80, 18).build());
+            }
             cancelButton = addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> choose(false)).bounds(right - 50, y, 50, 18).build());
             copyButton = addRenderableWidget(Button.builder(Component.translatable("button.boundless_atlas.copy"), b -> cut(true)).bounds(right - 112, y, 60, 18).build());
             cutButton = addRenderableWidget(Button.builder(Component.translatable("button.boundless_atlas.cut"), b -> cut(false)).bounds(right - 174, y, 60, 18).build());
+            listButton = addRenderableWidget(Button.builder(Component.translatable("button.boundless_atlas.places"), b -> minecraft.setScreen(new PlacesScreen(this))).bounds(right - 54, y - 48, 50, 18).build());
+            layersButton = addRenderableWidget(Button.builder(Component.translatable("button.boundless_atlas.layers"), b -> minecraft.setScreen(new LayersScreen(this))).bounds(right - 54, y - 28, 50, 18).build());
         } else if (view == Net.View.SHEET) {
             Button paste = addRenderableWidget(Button.builder(Component.translatable("button.boundless_atlas.paste"), b -> {
                 PacketDistributor.sendToServer(new Net.PasteSheet());
@@ -101,11 +123,15 @@ final class AtlasScreen extends Screen {
         dimensionButton.setMessage(MapSheetItem.dimensionName(dim));
         dimensionButton.active = meta != null && meta.dims().stream().anyMatch(d -> !d.dim().equals(dim));
         if (view != Net.View.ATLAS) return;
-        chooseButton.visible = !choosing;
+        chooseButton.visible = markButton.visible = listButton.visible = layersButton.visible = !choosing;
         cancelButton.visible = cutButton.visible = copyButton.visible = choosing;
         // The row has no room for both on a narrow window.
         dimensionButton.visible = !choosing;
         cutButton.active = copyButton.active = area != null && !tooLarge();
+        if (Compat.CLAIMS) {
+            claimButton.visible = unclaimButton.visible = choosing;
+            claimButton.active = unclaimButton.active = area != null && !tooLarge();
+        }
     }
 
     @Override
@@ -156,7 +182,7 @@ final class AtlasScreen extends Screen {
     }
 
     @Nullable
-    private Net.DimEntry entry() {
+    Net.DimEntry entry() {
         Net.SurveyMeta meta = ClientMaps.meta(survey);
         if (meta == null) return null;
         return meta.dims().stream().filter(d -> d.dim().equals(dim)).findFirst().orElse(null);
@@ -166,7 +192,7 @@ final class AtlasScreen extends Screen {
     private void home() {
         LocalPlayer player = minecraft.player;
         Net.DimEntry entry = entry();
-        if (view != Net.View.SHEET && player != null && player.level().dimension().location().equals(dim) || entry == null) {
+        if (view != Net.View.SHEET && player != null && player.level().dimension().location().equals(Layers.base(dim)) || entry == null) {
             centerX = player == null ? 0 : player.getX();
             centerZ = player == null ? 0 : player.getZ();
             return;
@@ -218,6 +244,7 @@ final class AtlasScreen extends Screen {
 
     private void choose(boolean on) {
         choosing = on;
+        marking = false;
         area = null;
         draggingArea = false;
         updateButtons();
@@ -237,6 +264,23 @@ final class AtlasScreen extends Screen {
         choose(false);
     }
 
+    private void claim(boolean on) {
+        ClaimsLink.request(dim, chosen(), on);
+        choose(false);
+    }
+
+    UUID survey() {
+        return survey;
+    }
+
+    /** Turns to the page with that place and puts it in the middle. */
+    void show(Place place) {
+        if (!Layers.base(dim).equals(place.dim())) dim = place.dim();
+        placed = true;
+        centerX = place.x() + 0.5;
+        centerZ = place.z() + 0.5;
+    }
+
     @Override
     public boolean mouseClicked(double x, double y, int button) {
         if (super.mouseClicked(x, y, button)) return true;
@@ -248,27 +292,37 @@ final class AtlasScreen extends Screen {
             draggingArea = true;
             updateButtons();
         } else if (button == 1 && !choosing && view == Net.View.ATLAS) {
-            pin(x, y);
+            Place near = placeAt(x, y);
+            minecraft.setScreen(near == null ? place(x, y) : about(near));
+        } else if (marking && button == 0) {
+            marking = false;
+            minecraft.setScreen(place(x, y));
         } else {
+            pressed = button == 0 && !choosing && view == Net.View.ATLAS ? placeAt(x, y) : null;
             panning = true;
         }
         return true;
     }
 
-    private void pin(double x, double y) {
-        Pin near = pinAt(x, y);
-        if (near != null) PacketDistributor.sendToServer(new Net.EditPin(near, true));
-        else PacketDistributor.sendToServer(new Net.EditPin(new Pin(dim, Mth.floor(blockX(x)), Mth.floor(blockZ(y)), pinStyle), false));
+    private Screen place(double x, double y) {
+        return PinScreen.place(this, Layers.base(dim), Mth.floor(blockX(x)), Mth.floor(blockZ(y)));
     }
 
     @Nullable
-    private Pin pinAt(double x, double y) {
-        Net.SurveyMeta meta = ClientMaps.meta(survey);
-        if (meta == null) return null;
-        for (Pin pin : meta.pins()) {
-            if (pin.dim().equals(dim) && Math.abs(screenX(pin.x() + 0.5) - x) <= 4 && Math.abs(screenY(pin.z() + 0.5) - 3 - y) <= 5) return pin;
+    private Place placeAt(double x, double y) {
+        // The one drawn last lies on top.
+        for (Place place : places().reversed()) {
+            if (place.dim().equals(Layers.base(dim)) && Icons.hits(x - screenX(place.x() + 0.5), y - screenY(place.z() + 0.5), place.style())) return place;
         }
         return null;
+    }
+
+    private List<Place> places() {
+        return Places.on(survey, view == Net.View.ATLAS);
+    }
+
+    private Screen about(Place place) {
+        return place.pin() == null ? new PlacesScreen(this, place) : PinScreen.change(this, place.pin());
     }
 
     @Override
@@ -279,6 +333,7 @@ final class AtlasScreen extends Screen {
             return true;
         }
         if (panning) {
+            pressed = null;
             centerX -= dx / scale();
             centerZ -= dy / scale();
             return true;
@@ -291,20 +346,25 @@ final class AtlasScreen extends Screen {
         draggingArea = false;
         panning = false;
         updateButtons();
+        if (pressed != null) {
+            Place place = pressed;
+            pressed = null;
+            minecraft.setScreen(about(place));
+            return true;
+        }
         return super.mouseReleased(x, y, button);
     }
 
     @Override
     public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
         if (scrollY == 0 || !overMap(x, y)) return super.mouseScrolled(x, y, scrollX, scrollY);
-        if (hasShiftDown() && view == Net.View.ATLAS && !choosing) pinStyle = Math.floorMod(pinStyle + (scrollY > 0 ? 1 : -1), 16);
-        else zoomBy(scrollY > 0 ? 1 : -1, x, y);
+        zoomBy(scrollY > 0 ? 1 : -1, x, y);
         return true;
     }
 
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
-        if (key == GLFW.GLFW_KEY_ESCAPE && choosing) {
+        if (key == GLFW.GLFW_KEY_ESCAPE && (choosing || marking)) {
             choose(false);
             return true;
         }
@@ -327,18 +387,55 @@ final class AtlasScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
-        super.render(graphics, mouseX, mouseY, partial);
+        renderBackground(graphics, mouseX, mouseY, partial);
         graphics.enableScissor(mapX(), mapY(), mapX() + mapWidth(), mapY() + mapHeight());
+        LocalPlayer player = minecraft.player;
+        boolean here = player != null && player.level().dimension().location().equals(Layers.base(dim));
+        boolean own = view == Net.View.ATLAS;
+        double reachX = mapWidth() / 2d;
+        double reachY = mapHeight() / 2d;
+        if (own) {
+            graphics.pose().pushPose();
+            graphics.pose().translate(mapX() + reachX, mapY() + reachY, 0);
+            graphics.drawManaged(() -> Overlays.draw(graphics, dim, centerX, centerZ, scale(), reachX, reachY, here));
+            graphics.pose().popPose();
+        }
         if (area != null) renderArea(graphics);
         else if (choosing && overMap(mouseX, mouseY)) renderChunk(graphics, Mth.floor(blockX(mouseX)) >> 4, Mth.floor(blockZ(mouseY)) >> 4);
-        Net.SurveyMeta meta = ClientMaps.meta(survey);
-        if (meta != null) {
-            for (Pin pin : meta.pins()) if (pin.dim().equals(dim)) Icons.pin(graphics, screenX(pin.x() + 0.5), screenY(pin.z() + 0.5), pin.style());
+        Radar.Projection projection = (x, z) -> {
+            double sx = screenX(x);
+            double sy = screenY(z);
+            return sx < mapX() - 8 || sy < mapY() - 8 || sx > mapX() + mapWidth() + 8 || sy > mapY() + mapHeight() + 8 ? null : new double[]{sx, sy};
+        };
+        // Farther out they would all lie on top of each other.
+        if (own && here && zoom >= MOBS_ZOOM) Radar.draw(graphics, player, partial, projection);
+        if (own && player != null) Radar.drawParty(graphics, player, dim, projection);
+        Place over = overMap(mouseX, mouseY) ? placeAt(mouseX, mouseY) : null;
+        for (Place place : places()) {
+            if (!place.dim().equals(Layers.base(dim))) continue;
+            double x = screenX(place.x() + 0.5);
+            double y = screenY(place.z() + 0.5);
+            if (x < mapX() - 100 || y < mapY() - 20 || x > mapX() + mapWidth() + 100 || y > mapY() + mapHeight() + 20) continue;
+            Icons.pin(graphics, x, y, place.style());
+            if (place.named() && (place.equals(over) || zoom >= NAMES_ZOOM && place.death() == null)) name(graphics, place, x, y);
         }
-        LocalPlayer player = minecraft.player;
-        if (player != null && player.level().dimension().location().equals(dim)) Icons.player(graphics, screenX(player.getX()), screenY(player.getZ()), player.getYRot());
+        if (here) Icons.player(graphics, screenX(player.getX()), screenY(player.getZ()), player.getYRot());
         graphics.disableScissor();
-        renderText(graphics, mouseX, mouseY, meta);
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 20);
+        renderText(graphics, mouseX, mouseY, ClientMaps.meta(survey));
+        for (var widget : renderables) widget.render(graphics, mouseX, mouseY, partial);
+        graphics.pose().popPose();
+    }
+
+    static void name(GuiGraphics graphics, Place place, double x, double y) {
+        var font = Minecraft.getInstance().font;
+        graphics.pose().pushPose();
+        graphics.pose().translate(Math.round(x), Math.round(y) + (place.style() < Pin.CLUE ? 4 : 10), 9);
+        int half = font.width(place.name()) / 2;
+        graphics.fill(-half - 2, -1, half + 3, 9, 0xA0000000);
+        graphics.drawString(font, place.name(), -half, 0, 0xFFFFFFFF);
+        graphics.pose().popPose();
     }
 
     private void renderChunk(GuiGraphics graphics, int cx, int cz) {
@@ -372,8 +469,10 @@ final class AtlasScreen extends Screen {
             if (area == null) lines.add(Component.translatable("screen.boundless_atlas.choose_hint"));
             else if (tooLarge()) lines.add(Component.translatable("message.boundless_atlas.too_large", MapActions.MAX_CUT));
             else lines.add(Component.translatable("screen.boundless_atlas.area", chosen().width(), chosen().height(), chosen().width() * 16, chosen().height() * 16));
+        } else if (marking) {
+            lines.add(Component.translatable("screen.boundless_atlas.mark_hint"));
         } else if (view == Net.View.ATLAS && overMap(mouseX, mouseY)) {
-            lines.add(Component.translatable("screen.boundless_atlas.pin_hint", Component.translatable("color.minecraft." + DyeColor.byId(pinStyle).getName())));
+            lines.add(Component.translatable("screen.boundless_atlas.pin_hint"));
         }
         int y = mapY() + 4;
         for (Component line : lines) {
@@ -381,8 +480,25 @@ final class AtlasScreen extends Screen {
             y += 12;
         }
         if (overMap(mouseX, mouseY)) {
-            Component at = Component.literal("X " + Mth.floor(blockX(mouseX)) + "  Z " + Mth.floor(blockZ(mouseY)));
-            label(graphics, at, mapX() + mapWidth() - font.width(at) - 6, mapY() + 4);
+            int bx = Mth.floor(blockX(mouseX));
+            int bz = Mth.floor(blockZ(mouseY));
+            List<Component> about = new ArrayList<>();
+            about.add(Component.literal("X " + bx + "  Z " + bz));
+            // Asking for the biomes of a whole continent just for the pointer would be a waste.
+            var kinds = zoom < NAMES_ZOOM - 3 ? null : TileCache.kinds(survey, dim, Geo.tileOfChunk(bx >> 4, 0), Geo.tileOfChunk(bz >> 4, 0));
+            String kind = kinds == null ? null : kinds.kinds()[Geo.localIndex(bx >> 4, bz >> 4)];
+            ResourceLocation biome = kind == null || kind.startsWith("#") ? null : ResourceLocation.tryParse(kind);
+            if (biome != null) about.add(Component.translatable(biome.toLanguageKey("biome")));
+            if (view == Net.View.ATLAS && Compat.CLAIMS && Config.CLAIMS.get()) {
+                ClaimsLink.Claim claim = ClaimsLink.at(dim, bx >> 4, bz >> 4);
+                if (claim != null) about.add(ClaimsLink.name(claim));
+                if (choosing) about.add(ClaimsLink.count());
+            }
+            y = mapY() + 4;
+            for (Component line : about) {
+                label(graphics, line, mapX() + mapWidth() - font.width(line) - 6, y);
+                y += 12;
+            }
         }
     }
 

@@ -44,3 +44,31 @@ type = "optional"
 versionRange = "*"
 ordering = "AFTER"
 side = "CLIENT"
+
+[[dependencies.boundless_atlas]]
+modId = "hudcompass"
+type = "optional"
+versionRange = "*"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.boundless_atlas]]
+modId = "hudcompassfaces"
+type = "optional"
+versionRange = "*"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.boundless_atlas]]
+modId = "waystones"
+type = "optional"
+versionRange = "*"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.boundless_atlas]]
+modId = "openpartiesandclaims"
+type = "optional"
+versionRange = "*"
+ordering = "AFTER"
+side = "CLIENT"

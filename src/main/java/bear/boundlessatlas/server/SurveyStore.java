@@ -4,6 +4,7 @@ import bear.boundlessatlas.BoundlessAtlas;
 import bear.boundlessatlas.survey.ChunkRect;
 import bear.boundlessatlas.survey.ChunkShot;
 import bear.boundlessatlas.survey.Geo;
+import bear.boundlessatlas.survey.Layers;
 import bear.boundlessatlas.survey.Pin;
 import bear.boundlessatlas.survey.Tile;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -326,7 +327,7 @@ public final class SurveyStore {
 
     private static void transferPins(Survey from, Survey to, Transfer transfer) {
         Set<Pin> known = new HashSet<>(to.pins);
-        List<Pin> taken = from.pins.stream().filter(p -> (transfer.dim() == null || transfer.dim().equals(p.dim()))
+        List<Pin> taken = from.pins.stream().filter(p -> (transfer.dim() == null || Layers.base(transfer.dim()).equals(p.dim()))
                 && (transfer.rect() == null || transfer.rect().contains(p.x() >> 4, p.z() >> 4))).toList();
         for (Pin pin : taken) if (known.add(pin)) to.pins.add(pin);
         if (transfer.move() && !taken.isEmpty()) {
