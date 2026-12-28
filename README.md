@@ -1,4 +1,4 @@
-# Boundless Atlas (가칭)
+# Boundless Atlas
 
 [Map Atlases](https://modrinth.com/mod/map-atlases)의 지도책을 한계 없는 개인 지도로 바꾸는 애드온입니다. Minecraft 1.21.1 NeoForge용입니다.
 
