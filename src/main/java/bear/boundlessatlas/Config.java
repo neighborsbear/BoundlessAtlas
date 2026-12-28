@@ -6,7 +6,7 @@ public final class Config {
     static final ModConfigSpec COMMON;
     static final ModConfigSpec CLIENT;
 
-    public static final ModConfigSpec.IntValue PAPER_PER_PAGE;
+    public static final ModConfigSpec.IntValue PAPER_PER_REGION;
     public static final ModConfigSpec.IntValue FREE_PAGES;
     public static final ModConfigSpec.IntValue RADIUS;
     public static final ModConfigSpec.IntValue CHUNKS_PER_TICK;
@@ -65,7 +65,7 @@ public final class Config {
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
-        PAPER_PER_PAGE = b.comment("Paper used to extend an atlas by one page of 16x16 chunks").defineInRange("paper_per_page", 1, 0, 64);
+        PAPER_PER_REGION = b.comment("Paper used to draw 128x128 chunks (16384), as much as the largest vanilla map shows. It is taken bit by bit while the atlas grows").defineInRange("paper_per_16384_chunks", 12, 0, 4096);
         FREE_PAGES = b.comment("Pages a new atlas already has").defineInRange("free_pages", 4, 0, 1024);
         RADIUS = b.comment("How far around the player, in chunks, the land is drawn").defineInRange("draw_radius", 7, 1, 32);
         CHUNKS_PER_TICK = b.comment("Most chunks drawn per player and tick").defineInRange("chunks_per_tick", 3, 1, 32);

@@ -183,7 +183,7 @@ public final class MapTests {
             Survey theirs = find(helper, other);
             helper.assertTrue(theirs != null && !theirs.id.equals(mine.id), "the two share a map");
             int paid = 64 - player.getInventory().countItem(Items.PAPER);
-            helper.assertTrue(paid == Math.max(0, mine.pagesOpened - Config.FREE_PAGES.get()) * Config.PAPER_PER_PAGE.get(), "paid " + paid + " for " + mine.pagesOpened);
+            helper.assertTrue(paid == bear.boundlessatlas.server.Cartographer.paperFor(Math.max(0, mine.pagesOpened - Config.FREE_PAGES.get())), "paid " + paid + " for " + mine.pagesOpened);
             helper.assertTrue(theirs.pagesOpened <= Config.FREE_PAGES.get(), "drew without paper");
             helper.assertTrue(mine.contributors.equals(java.util.Set.of(player.getUUID())), "wrong people");
             int own = mine.dims.values().iterator().next().pages.size();
@@ -203,6 +203,14 @@ public final class MapTests {
         return id == null ? null : store(helper).find(id);
     }
 
+    @GameTest(template = "floor")
+    public static void twelveSheetsCoverTheLargestVanillaMap(GameTestHelper helper) {
+        helper.assertTrue(bear.boundlessatlas.server.Cartographer.paperFor(64) == 12, "128x128 chunks cost something else");
+        helper.assertTrue(bear.boundlessatlas.server.Cartographer.paperFor(1) == 1 && bear.boundlessatlas.server.Cartographer.paperFor(5) == 1
+                && bear.boundlessatlas.server.Cartographer.paperFor(6) == 2 && bear.boundlessatlas.server.Cartographer.paperFor(0) == 0, "paper is not spread evenly");
+        helper.succeed();
+    }
+
     @GameTest(template = "floor", timeoutTicks = 400)
     public static void cuttingMovesAndCopyingCostsPaper(GameTestHelper helper) {
         SurveyStore store = store(helper);
@@ -215,8 +223,8 @@ public final class MapTests {
         helper.assertTrue(player.getInventory().countItem(BoundlessAtlas.MAP_SHEET.get()) == 0, "copied without paper");
         player.getInventory().setItem(1, new ItemStack(Items.PAPER, 10));
         MapActions.cut(new Net.CutArea(DIM, new ChunkRect(1016, 990, 1039, 1020), true), player);
-        // Chunks 1016 to 1039 touch three pages.
-        helper.assertTrue(player.getInventory().countItem(Items.PAPER) == 8 || player.getInventory().countItem(Items.PAPER) == 7, "paper left: " + player.getInventory().countItem(Items.PAPER));
+        // Chunks 1016 to 1039 touch two or three pages, for which one sheet is enough.
+        helper.assertTrue(player.getInventory().countItem(Items.PAPER) == 9, "paper left: " + player.getInventory().countItem(Items.PAPER));
         SheetInfo copy = firstSheet(player);
         helper.assertTrue(copy.rect().equals(new ChunkRect(1016, 1000, 1039, 1007)) && copy.chunks() == 192, "wrong area " + copy);
         player.getInventory().clearOrCountMatchingItems(s -> s.is(BoundlessAtlas.MAP_SHEET.get()), -1, player.inventoryMenu.getCraftSlots());

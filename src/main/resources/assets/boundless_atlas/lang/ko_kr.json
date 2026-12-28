@@ -41,7 +41,7 @@
   "message.boundless_atlas.pasted": "청크 %s개를 지도책에 붙였습니다",
   "message.boundless_atlas.no_atlas": "지도책이 없습니다",
   "message.boundless_atlas.rumour": "지도에서 못 보던 것이 눈에 띕니다",
-  "boundless_atlas.configuration.paper_per_page": "한 장에 드는 종이",
+  "boundless_atlas.configuration.paper_per_16384_chunks": "16,384청크당 종이 수",
   "boundless_atlas.configuration.free_pages": "처음에 주는 장수",
   "boundless_atlas.configuration.draw_radius": "그리는 반경",
   "boundless_atlas.configuration.chunks_per_tick": "틱당 그리는 청크",

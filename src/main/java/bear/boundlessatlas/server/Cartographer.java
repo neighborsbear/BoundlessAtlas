@@ -33,6 +33,8 @@ import pepjebs.mapatlases.utils.MapType;
 /** Keeps each travelling player's own atlas up to date. Nobody else's atlas is touched. */
 public final class Cartographer {
     private static final int LOOKS_PER_TICK = 48;
+    /** 128x128 chunks. */
+    private static final int PAGES_PER_REGION = 64;
     private static final int NO_PAPER_NOTICE_TICKS = 600;
     private static final Map<UUID, Trackers> TRACKERS = new HashMap<>();
     private static ChunkPos[] spiral = {};
@@ -179,9 +181,11 @@ public final class Cartographer {
         // The paper for the land above already covers what lies beneath.
         Survey.Dim land = Layers.isCave(dim) ? survey.dims.get(Layers.base(dim)) : null;
         if (land != null && land.pages.containsKey(Survey.page(cx, cz))) return true;
-        if (survey.pagesOpened >= Config.FREE_PAGES.get()) {
+        int beyond = survey.pagesOpened - Config.FREE_PAGES.get();
+        int cost = beyond < 0 ? 0 : paperFor(beyond + 1) - paperFor(beyond);
+        if (cost > 0) {
             if (time < tracker.noPaperUntil) return false;
-            if (!payPaper(player, atlas, Config.PAPER_PER_PAGE.get())) {
+            if (!payPaper(player, atlas, cost)) {
                 tracker.noPaperUntil = time + 20;
                 if (time >= tracker.nextNotice) {
                     tracker.nextNotice = time + NO_PAPER_NOTICE_TICKS;
@@ -193,6 +197,11 @@ public final class Cartographer {
         survey.pagesOpened++;
         survey.changed();
         return true;
+    }
+
+    /** What so many pages cost in all. A sheet of paper usually lasts for several, and is due with the first of them. */
+    public static int paperFor(int pages) {
+        return Math.ceilDiv(pages * Config.PAPER_PER_REGION.get(), PAGES_PER_REGION);
     }
 
     /** Takes blank maps out of the atlas first, then paper from the inventory. Takes nothing if there is not enough. */

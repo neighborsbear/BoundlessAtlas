@@ -1,7 +1,6 @@
 package bear.boundlessatlas.server;
 
 import bear.boundlessatlas.BoundlessAtlas;
-import bear.boundlessatlas.Config;
 import bear.boundlessatlas.net.Net;
 import bear.boundlessatlas.survey.ChunkRect;
 import bear.boundlessatlas.survey.Geo;
@@ -99,7 +98,7 @@ public final class MapActions {
             return;
         }
         if (request.copy()) {
-            int cost = pages.size() * Config.PAPER_PER_PAGE.get();
+            int cost = Cartographer.paperFor(pages.size());
             if (!Cartographer.payPaper(player, AtlasLookup.getAtlasFromPlayerByConfig(player), cost)) {
                 say(player, "copy_needs_paper", cost);
                 return;

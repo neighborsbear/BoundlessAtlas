@@ -6,7 +6,7 @@ An add-on for **Map Atlases** that turns the atlas into your own map without lim
 
 - **Personal.** Only what you explored while carrying your atlas is drawn on it. Nothing is shared by itself.
 - **Any zoom, any time.** The scale is never fixed, and pixels always stay sharp.
-- **No limit on size.** The map grows as far as you travel, for one sheet of paper per new area (16x16 chunks).
+- **No limit on size.** The map grows as far as you travel, and 12 sheets of paper draw 16,384 chunks (128x128), as much as the largest vanilla map shows. The cost can be changed in the settings.
 - **Two looks.** Map colours or a hand-drawn style, switched with one button.
 - **Caves** get a map of their own.
 
@@ -68,7 +68,7 @@ Map Atlases is made by Pepperoni__Jabroni__ and MehVahdJukaar. This is an unoffi
 **Map Atlases**의 지도책을 한계 없는 개인 지도로 바꾸는 애드온입니다.
 
 - 탐험한 곳은 지도책을 든 사람의 지도에만 그려지고, 자동으로 공유되지 않습니다.
-- 배율을 언제든 바꿀 수 있고, 종이가 있는 한 끝없이 넓어집니다. 색 지도와 손그림 지도를 고를 수 있습니다.
+- 배율을 언제든 바꿀 수 있고, 종이가 있는 한 끝없이 넓어집니다. 종이 12장으로 16,384청크를 그리고, 드는 양은 설정에서 바꿀 수 있습니다. 색 지도와 손그림 지도를 고를 수 있습니다.
 - 원하는 구역을 잘라 지도 조각으로 나누고, 지도 맞춤대에서 퍼즐처럼 합치고, 벽에 크게 걸 수 있습니다.
 - 바닐라 지도, 보물 지도, 탐험 지도를 지도책에 합치면 그림과 표시가 함께 옮겨집니다.
 - 표시, 빛기둥, 죽은 곳 기록, 미니맵, 주변 몹, 동굴 지도를 지원하고 아이콘 크기도 바꿀 수 있습니다.

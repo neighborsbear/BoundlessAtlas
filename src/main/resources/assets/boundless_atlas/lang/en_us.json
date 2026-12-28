@@ -41,7 +41,7 @@
   "message.boundless_atlas.pasted": "Added %s chunks to your atlas",
   "message.boundless_atlas.no_atlas": "You have no atlas",
   "message.boundless_atlas.rumour": "Something on the map looks new",
-  "boundless_atlas.configuration.paper_per_page": "Paper per page",
+  "boundless_atlas.configuration.paper_per_16384_chunks": "Paper per 16,384 chunks",
   "boundless_atlas.configuration.free_pages": "Free pages",
   "boundless_atlas.configuration.draw_radius": "Drawing radius",
   "boundless_atlas.configuration.chunks_per_tick": "Chunks per tick",
